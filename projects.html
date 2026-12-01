@@ -65,12 +65,15 @@
       var toggle = document.getElementById('preview-toggle');
       var videos = [], paused = false, blocked = false;
       try { paused = localStorage.getItem('projectPreviews') === 'paused'; } catch (e) {}
-      // A browser may refuse to start video on its own (iOS Low Power Mode, a block-autoplay setting).
-      // Then nothing moves, so the button offers «Play previews» — and a press, being a tap, may start them.
+      // A browser may refuse to start a video on its own (iOS Low Power Mode, a block-autoplay setting); a press,
+      // being a tap, may start it. Safari allows each video separately, so one can be refused while others play.
+      // The button follows what is on screen: «Play previews» when nothing moves, «Pause previews» when something does.
+      function moving() { return videos.some(function (v) { return !v.paused; }); }
       function play(v) {
         var p = v.play();
         if (p && p.catch) p.catch(function (err) { if (err && err.name === 'NotAllowedError' && !paused) { blocked = true; showToggle(); } });
       }
+      function playVisible() { videos.forEach(function (v) { if (!watcher || v.dataset.onScreen) play(v); }); }
       var watcher = 'IntersectionObserver' in window ? new IntersectionObserver(function (entries) {
         entries.forEach(function (e) {
           e.target.dataset.onScreen = e.isIntersecting ? '1' : '';
@@ -79,17 +82,19 @@
         });
       }, { threshold: 0.25 }) : null;
       function showToggle() {
-        var still = paused || blocked;
+        var still = paused || (blocked && !moving());
         toggle.classList.toggle('is-paused', still);
         toggle.querySelector('.label').textContent = still ? 'Play previews' : 'Pause previews';
       }
       toggle.addEventListener('click', function () {
-        paused = blocked ? false : !paused;
+        paused = !paused && !(blocked && !moving());   // refused and still → this tap tries to start them
         blocked = false;
         try { localStorage.setItem('projectPreviews', paused ? 'paused' : 'playing'); } catch (e) {}
-        videos.forEach(function (v) { if (paused) v.pause(); else if (!watcher || v.dataset.onScreen) play(v); });
+        if (paused) videos.forEach(function (v) { v.pause(); }); else playVisible();
         showToggle();
       });
+      // «Back» may restore this page from the browser's memory with its videos stopped: start the visible ones again.
+      window.addEventListener('pageshow', function (e) { if (e.persisted && !paused) playVisible(); });
 
       function media(pv) {
         if (!pv || !(pv.video || pv.image)) return null;
@@ -104,6 +109,8 @@
           if (pv.image) el.poster = pv.image;
           el.src = pv.video;
           if (watcher) watcher.observe(el); else el.autoplay = !paused;
+          el.addEventListener('play', showToggle);       // keep the button's word true as videos start and stop
+          el.addEventListener('pause', showToggle);
           videos.push(el);
         } else if (pv.image) {
           el = document.createElement('img');

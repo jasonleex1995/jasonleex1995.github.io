@@ -1,6 +1,6 @@
 # Projects
 
-각 프로젝트는 **자기만의 독립된 페이지**를 가집니다 (예: `projects/timeblindness/index.html`).
+각 프로젝트는 **자기만의 독립된 페이지**를 가집니다 (예: `projects/dot-qr/index.html`).
 `projects.html`(인덱스)는 `data/projects.json`을 읽어 카드 목록을 만들고, 각 카드는 해당 프로젝트 페이지로 연결됩니다.
 
 ## 새 프로젝트 추가하기
@@ -39,13 +39,16 @@ cp -r projects/_template projects/my-project
 - `description`: 카드에 보일 한 문장 설명 (생략 가능) — 쓰는 법은 아래 «4. 카드 설명 문구»
 - `preview`: 카드 위쪽의 미리보기 (생략 가능 — 없으면 예전처럼 글자만 있는 카드). 아래 «3. 카드 미리보기»
 
+저장 후 push하면 Projects 탭에 카드가 나타납니다. (목록이 비어 있으면 «New project pages will show up here as I publish them.» 문구가 보여요.)
+`projects.html`의 `<meta name="description">`(검색 결과에 뜨는 글)은 프로젝트 이름을 나열하니, 프로젝트를 더하거나 빼면 그것도 고치세요.
+
 ### 3. 카드 미리보기 (2026-11-30부터)
 설명만으로는 무엇을 하는 프로젝트인지 알기 어려워서, 카드 위쪽에 **16:9 미리보기**를 둡니다.
 - **`video`** — 소리 없는 짧은 반복 영상(MP4, H.264). 카드가 화면에 보일 때만 재생되고, 화면 밖이면 멈춥니다.
 - **`image`** — 같은 장면의 정지 이미지(WebP). 영상이 뜨기 전 첫 화면이자, «동작 줄이기»(prefers-reduced-motion)를 켠 사람에게는 영상 대신 이 이미지만 보입니다.
   `image`만 두면 정지 이미지 카드가 됩니다.
 - 파일은 `assets/projects/<슬러그>.mp4` / `.webp`. **16:9**(960×540 또는 1280×720), 10초 안팎(8–12초), 영상 하나 **1MB 이하**를 목표로.
-  카드는 폭 350px 안팎이라 영상이 ¼ 남짓으로 줄어듭니다 — 읽혀야 할 글자는 1280 기준 **40px 이상**으로.
+  카드는 데스크톱 3열에서 폭 320–390px, 휴대폰에서 335px쯤이라 1280 영상이 ¼–⅓로 줄어듭니다 — 읽혀야 할 글자는 1280 기준 **40px 이상**으로.
 - 미리보기는 장식이라 스크린 리더에는 숨깁니다(제목·설명이 같은 내용을 말함). 미리보기를 눌러도 카드 링크로 갑니다.
 - 페이지 위쪽 «Pause previews» 버튼이 영상을 모두 멈춥니다(스스로 시작해 5초 넘게 움직이는 내용은 멈출 수단이 있어야 함 — WCAG 2.2.2).
   고른 상태는 그 기기에 기억됩니다. 영상이 하나도 없으면(또는 동작 줄이기를 켜면) 버튼은 나오지 않습니다.
@@ -61,7 +64,9 @@ cwebp -q 85 still.png -o assets/projects/my-project.webp
 ```
 - QR처럼 잔 무늬가 중요한 화면은 960 대신 1280×720으로(`960:540`을 `1280:720`으로 모두 바꿈).
 - 거의 정지한 화면(그림이 몇 번만 바뀌는 영상)은 `-tune stillimage`를 더하면 더 작아집니다.
-- 1MB를 넘으면 `-crf`를 1–2 올리거나 `-g 360`을 더해 보세요(반복 영상이라 키프레임은 맨 앞 하나면 충분) — EXIF Frame은 `-crf 25 -g 360`.
+- 1MB를 넘으면 `-crf`를 1–2 올리거나 `-g 360`을 더해 보세요(키프레임을 12초마다로 — 반복 영상이라 맨 앞 하나면 충분).
+- 지금 세 파일의 설정(위 명령에서 바꾼 것만): Dot QR `1280:720` `-tune stillimage -crf 24 -g 60` · PRISM WING `-crf 27 -g 60` · EXIF Frame `-crf 25 -g 360`.
+  `-g 60`은 2초마다 키프레임이라 파일이 조금 커지지만 1MB 안이라 그대로 둠.
 
 지금 세 개는 이렇게 만들었습니다 — 설명을 읽지 않아도 «무엇을 넣으면 무엇이 나오는지»가 보이게:
 - **Dot QR** — 실제 페이지에 링크(`jasonleex1995.github.io`)를 치면 가운데에 **빈 흰 상자**가 있는 QR이 나오고, 31 × 31 그리드에 하트를 그리면
@@ -83,7 +88,8 @@ cwebp -q 85 still.png -o assets/projects/my-project.webp
 | EXIF Frame | Frame your photo with its metadata: the camera, lens, settings, and date. |
 
 - **영어 한 문장, 동사로 시작.** 먼저 이걸로 **무엇을 하는지**(목적), 그다음 **그 프로젝트만의 것**.
-- **카드에서 3줄 안.** 데스크톱 3열에서 글자 폭이 296px이라 영어로 115자 안팎입니다. 줄이 어디서 바뀌는지 화면에서 확인하세요(목록이 두 줄로 갈라지지 않으면 더 좋음).
+- **카드에서 3줄 안.** 글자 폭은 화면마다 달라서, 3열이 시작되는 창 폭(약 1,070px)에서 270px쯤으로 가장 좁습니다(1,280px 이상 339px, 휴대폰 375px에서 285px).
+  270px에서 3줄이면 영어로 100자 안팎입니다. 지금 문구(60–73자)는 320px 휴대폰 말고는 어디서나 2줄. 줄이 어디서 바뀌는지 화면에서 확인하세요(목록이 두 줄로 갈라지지 않으면 더 좋음).
 - **목록은 문장 끝에.** 목록 뒤에 말을 더 붙이면 어디까지가 목록인지 흐려집니다.
 - **그 분야를 몰라도 아는 말로.** 예: arsenal 대신 weapons. elemental weaknesses 같은 게임 용어 대신 «upgrading your weapons and elements».
 - **실제 동작과 어긋나지 않게.** 모든 경우에 맞는 말만 씁니다. 예: PRISM WING 보스의 몸통(코어)은 속성이 없어 약점이 없으므로
@@ -103,8 +109,6 @@ cwebp -q 85 still.png -o assets/projects/my-project.webp
   «Everything runs in your browser; nothing is uploaded.»로 끝냅니다 — 내 사진이나 링크가 밖으로 나가지 않는다는 것은 그 도구를 쓸지
   정하는 데 필요한 말이라서요(여기서 your는 «내 컴퓨터 안에서만»이라는 뜻이라 남김). 정말로 아무것도 보내지 않는지 확인하고 쓰세요(`fetch`·`XMLHttpRequest`·`sendBeacon` 없음).
 - **`<meta name="description">`**(검색 결과·링크 미리보기에 뜨는 글)은 소개 문단을 160자 안쪽으로 줄인 것으로 맞춥니다.
-
-저장 후 push하면 Projects 탭에 카드가 나타납니다. (목록이 비어 있으면 «New project pages will show up here as I publish them.» 문구가 보여요.)
 
 ## 미리보기
 `projects.html`은 `data/projects.json`을 fetch로 읽으므로, 로컬에선 `file://`이 아니라 서버로 봐야 해요:

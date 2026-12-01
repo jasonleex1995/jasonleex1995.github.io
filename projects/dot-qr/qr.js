@@ -667,7 +667,8 @@
   // allowed, a box that covers up to opts.linkErrors (default LINK_ERRORS) of the link's codewords;
   // their modules show the drawing. Among the masks that work, the one with the lowest standard
   // penalty wins, because that is what the penalty is for: easy scanning.
-  // drawing = cropDrawing(...); opts: version | minVersion/maxVersion, rotations, masks, seed (the
+  // drawing = { w, h, bits }: the page passes centerWindow(...) (its whole grid, or a long link's middle square);
+  // cropDrawing(...) works too. opts: version | minVersion/maxVersion, rotations, masks, seed (the
   // texture to keep with a single mask: the quick redraw passes the last code's), margin, cache, linkErrors.
   function makeInset(bytes, drawing, opts) {
     opts = opts || {};
@@ -686,7 +687,7 @@
   function linkBudget(opts) { return opts.linkErrors == null ? LINK_ERRORS : opts.linkErrors; }
 
   // Largest square drawing (side, in modules) that can sit in the middle of a code for these bytes,
-  // no bigger than opts.maxSide when given (the page's grid is 32), at opts.version when given.
+  // no bigger than opts.maxSide when given (the page's grid is 31), at opts.version when given.
   function maxInsetSide(bytes, opts) {
     opts = opts || {};
     var ecl = opts.ecl == null ? 0 : opts.ecl, margin = opts.margin == null ? 1 : opts.margin, best = 0;

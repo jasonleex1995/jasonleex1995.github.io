@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Dot QR &middot; Jason&rsquo;s Blog</title>
-  <meta name="description" content="Draw a small black-and-white picture and get a QR code with it sitting in the middle — untouched, and still scannable. Runs entirely in your browser.">
+  <meta name="description" content="Type a link and draw with dots to get a QR code with your drawing in the middle, exactly as drawn, that still scans. Runs entirely in your browser.">
   <link rel="icon" href="../../assets/favicon.ico">
   <link rel="stylesheet" href="../../styles.css">
   <style>
@@ -126,8 +126,8 @@
       <div class="container" style="max-width: 980px;">
         <h1>Dot QR</h1>
         <p class="lead muted">
-          Type a link, draw a small black-and-white picture (or start from a photo), and get a QR code
-          with your drawing sitting in the middle &mdash; untouched, and still scannable. Everything runs in your browser; nothing is uploaded.
+          Type a link and draw with dots on the grid, or start from a photo. You get a QR code with your drawing
+          in the middle, exactly as drawn, and it still scans. Everything runs in your browser; nothing is uploaded.
         </p>
         <noscript><p class="dq-warn">Dot QR needs JavaScript to draw and build the code.</p></noscript>
 
@@ -406,8 +406,7 @@
       var n = state.bytes.length, ascii = !/[^\x00-\x7f]/.test(link), S = state.maxSide;
       var text = (link !== raw ? 'In the code: ' + link + ' · ' : '') + n + (ascii ? ' characters' : ' bytes') + ' · ';
       text += S >= state.M ? 'the whole ' + S + ' × ' + S + ' grid fits in the middle'
-        : S >= 6 ? 'only the dashed ' + S + ' × ' + S + ' square in the middle of the grid fits'
-        : S > 0 ? 'only tiny drawings (up to ' + S + ' × ' + S + ') fit — try a link shortener'
+        : S > 0 ? 'only the dashed ' + S + ' × ' + S + ' square in the middle of the grid fits' + (S < 6 ? ' — try a link shortener' : '')
         : 'too long to fit a drawing — try a link shortener';
       announce(els.encoded, text);
       // Tracking on the end of the link (?utm_…, ?igsh=…): offer to take it off.
@@ -666,7 +665,7 @@
     function updateInfo() {
       var res = state.res, d = state.drawing;
       announce(els.meta, res ? res.size + ' × ' + res.size : '');
-      var head = !res ? '' : res.art ? (d ? 'Your ' + d.w + ' × ' + d.h + ' drawing sits in the middle, untouched. '
+      var head = !res ? '' : res.art ? (d ? 'Your drawing sits in the white square, dot for dot. '
           : 'The white square in the middle is for your drawing. ')
         : d ? 'Plain code — the drawing doesn’t fit with this link. ' : 'Plain code — this link leaves no room for a drawing. ';
       var tick = res ? '✓ Reads back as your ' + (/^[a-z][a-z0-9+\-]*:/i.test(state.link) ? 'link' : 'text') : '';
@@ -946,7 +945,7 @@
       var S = state.maxSide;
       if (S < 6) return 'This link is too long to leave room for these dots — try a link shortener, or the code will be plain.';
       return 'With this link only the dashed ' + S + ' × ' + S + ' square in the middle goes in the code, and some of these dots are outside it' +
-        ' — zoom out, or shorten the link (Remove tracking, or a link shortener), or the code will be plain.';
+        ' — move or zoom the photo to bring them inside, or shorten the link (Remove tracking, or a link shortener), or the code will be plain.';
     }
     function showPhotoStatus(text, warn, ok) {
       if (pels.status.textContent !== text + (ok ? ' ✓' : '')) {

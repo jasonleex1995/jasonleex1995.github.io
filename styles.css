@@ -570,7 +570,7 @@ li::marker { color: var(--subtle); }
 /* the global :focus-visible radius (2px) would square the preview's corners while the card has focus */
 .project-card:focus-visible { border-radius: 10px; }
 
-/* «Research projects…» with the Pause/Play previews button at the end of the line (below it on phones) */
+/* «Things I made for myself…» with the Pause/Play previews button at the end of the line (below it on phones) */
 .projects-intro {
   display: flex;
   flex-wrap: wrap;

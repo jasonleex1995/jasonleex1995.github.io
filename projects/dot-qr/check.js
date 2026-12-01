@@ -17,7 +17,9 @@
        the preset no longer fits. Reed–Solomon decoding itself is tested on random blocks.
    2c) The page's fixed white square (2026-11-30): the 31 × 31 grid goes in whole, empty cells and all
        (Q.centerWindow), so the 33 × 33 square is there before anything is drawn, every dot lands on its own
-       module, the presets' codes are exactly what they were, and a long link takes only the middle square.
+       module, the presets' codes are exactly what they were (and match recorded fingerprints), and a long link
+       takes only the middle square — its edges exact, the dashed square drawn where it is, and dots outside it
+       warned about, never dropped. The page's presetBits, fitOf and paintLimit run here as they are.
    3) maxInsetSide tells the truth: a drawing that big fits, one module bigger does not.
    3b) Plain codes: with the mask chosen automatically, no finder look-alikes unless every mask has
        some — then the fewest (200 random links).
@@ -26,7 +28,8 @@
    5) Photo → dots (photo.js) on synthetic phone photos of paper (strong shadow, stains, grain):
       every dot is exactly 0 or 1; blank paper gives no dots, also zoomed out past the photo's
       edges; a 2-px pen ring survives whole with nothing stray; a filled disk is solid; a fleck of
-      dust or an even paper texture leaves nothing (Lines); a portrait keeps dark hair black and the
+      dust inside one cell or an even paper texture leaves nothing (Lines); grids of 16, 24, 31 (the page's) and 32;
+      a portrait keeps dark hair black and the
       face white; Invert flips; more ink never means fewer dots (tidying may nudge a few), and Shapes' ink stays between the
       two tone groups; black, noisy-black and white pictures; the crop past the photo's edge counts
       as white in both styles; tidying removes specks, fills pinholes, keeps diagonals.
@@ -419,9 +422,66 @@ check(DotQR.maxInsetSide(DotQR.utf8('https://www.instagram.com/jasonleex1995/?hl
     check(!!d && d.x === N - d.x - d.w && d.y === N - d.y - d.h,
       `${name}: should sit centred on the ${N} × ${N} grid (left ${d && d.x}, right ${d && N - d.x - d.w}, top ${d && d.y}, bottom ${d && N - d.y - d.h})`);
   }
+  // The page's own functions, run as they are rather than re-implemented here: presetBits reads a preset into
+  // the grid, fitOf decides whether a photo's dots go in, paintLimit's offset places the dashed square.
+  const pbSrc = html.match(/function presetBits\(name\) \{[\s\S]*?\n    \}/);
+  check(!!pbSrc, 'could not find presetBits in index.html');
+  const presetBits = pbSrc ? new Function('PRESETS', 'N', pbSrc[0] + '\nreturn presetBits;')(presets, N) : gridOf;
+  for (const [name, hex] of Object.entries(presets)) {
+    const a = presetBits(name), b = gridOf(hex);
+    check(a.length === N * N && a.every((v, i) => v === b[i]), `${name}: the page's presetBits should put every dot where the preset has it`);
+  }
+  const fitSrc = html.match(/function fitOf\(d\) \{[\s\S]*?\n    \}/);
+  check(!!fitSrc, 'could not find fitOf in index.html');
+  if (fitSrc) {
+    const fitWith = (bits, S) => new Function('Q', 'state', 'pbits', 'popt', fitSrc[0] + '\nreturn fitOf;')(
+      DotQR, { bytes: DotQR.utf8('x'.repeat(68)), maxSide: S }, bits, { n: N });
+    const mid = new Uint8Array(N * N); mid[15 * N + 15] = 1;
+    const corner = mid.slice(); corner[0] = 1;
+    check(fitWith(mid, 18)({ w: 1, h: 1 }) === true, 'fitOf: a dot in the middle should fit a long link’s 18 × 18 square');
+    check(fitWith(corner, 18)({ w: 31, h: 31 }) === false, 'fitOf: a dot in the corner should not fit a long link’s 18 × 18 square');
+    check(fitWith(corner, N)({ w: 31, h: 31 }) === true, 'fitOf: with the whole grid in the code, every dot fits');
+    check(fitWith(corner, 0)({ w: 31, h: 31 }) === false, 'fitOf: when the link leaves no square, no dots fit');
+  }
+  const plSrc = html.match(/function paintLimit\(ctx, M, px, dpr, veil\) \{\s*var s = state\.maxSide, W = px \* M, sx = ([^,]+), sy = sx;/);
+  check(!!plSrc, 'could not find where paintLimit puts the dashed square');
+  if (plSrc) {
+    const off = new Function('M', 's', 'return ' + plSrc[1] + ';'), bad = [];
+    for (let s = 1; s <= N; s++) if (off(N, s) !== DotQR.centerWindow(new Uint8Array(N * N), N, s).x) bad.push(s);
+    check(!bad.length, `paintLimit: the dashed square should be the square centerWindow puts in the code (differs for S = ${bad})`);
+  }
+  // The warnings: dots outside a long link's square, or a drawing when the link leaves no square, give 'toobig'
+  // (a plain code and the reason) — never a code that silently leaves dots out. Every solve encodes the square.
+  check(/if \(win && win\.outside\) warn = 'toobig';/.test(html), 'regenerate: dots outside a long link’s square should give the toobig warning');
+  check(/\} else if \(state\.bytes && d\) warn = 'toobig';/.test(html), 'regenerate: a drawing when the link leaves no square should give the toobig warning');
+  const solves = [...html.matchAll(/Q\.makeInset\(state\.bytes, (\w+),/g)].map(m => m[1]);
+  check(solves.length >= 2 && solves.every(a => a === 'win'), `regenerate: every makeInset call should encode the square (win), not the cropped drawing (${solves})`);
+  // The square's edges, both sides: with S = 18 it is cells 6–23 of the 31.
+  for (const [x, y, inside] of [[5, 15, 0], [6, 15, 1], [23, 15, 1], [24, 15, 0], [15, 5, 0], [15, 6, 1], [15, 23, 1], [15, 24, 0]]) {
+    const g = new Uint8Array(N * N); g[y * N + x] = 1;
+    const w = DotQR.centerWindow(g, N, 18), n = w.bits.reduce((a, v) => a + v, 0);
+    check(inside ? !w.outside && n === 1 && w.bits[(y - 6) * 18 + (x - 6)] === 1 : w.outside && n === 0,
+      `centerWindow: a dot at (${x}, ${y}) should be ${inside ? 'inside the 18 × 18 square, in its place' : 'outside it'} (outside ${w.outside}, dots in the square ${n})`);
+  }
+  // The preset codes themselves, recorded 2026-12-01 (equal to the codes before the fixed square): the check below
+  // runs one qr.js on both sides, so only this notices a change in makeInset that alters every preset's code.
+  // A changed fingerprint is not always wrong — but every phone-scan measurement of the presets was of these codes.
+  const PRESET_CODES = { x: 'd71e51f4114fceaa', linkedin: '1e8565147c1df2e8', arxiv: '76f8f4ef61448f79', github: '372c0124bea5b4a2',
+    huggingface: '3b8c70daa0bb95dc', project: '19be2c83d4b59f9e', link: 'e499a020ba91b9e2', home: '32d6393ffe763015', email: 'd9dc72dfcdb58fa9' };
+  check(Object.keys(PRESET_CODES).length === Object.keys(presets).length, `a preset was added or removed: record its code here (PRESET_CODES has ${Object.keys(PRESET_CODES)})`);
+  for (const [name, hex] of Object.entries(presets)) {
+    const h = crypto.createHash('sha256');
+    for (const link of ['jasonleex1995.github.io', 'https://jasonleex1995.github.io/projects/dot-qr/?ref=card-60b']) {   // 23 and 61 bytes
+      const bytes = DotQR.utf8(link), S = DotQR.maxInsetSide(bytes, { cache: {}, maxSide: N, version: PAGE_VERSION });
+      const res = DotQR.makeInset(bytes, DotQR.centerWindow(presetBits(name), N, S), { cache: {}, version: PAGE_VERSION });
+      if (res) { h.update(res.modules); h.update(Uint8Array.from([res.mask, res.rotation, res.errors])); }
+    }
+    const got = h.digest('hex').slice(0, 16);
+    check(got === PRESET_CODES[name], `${name}: the preset's code changed (fingerprint ${got}, recorded ${PRESET_CODES[name]})`);
+  }
   for (const [name, hex] of Object.entries(presets)) for (const link of ['jasonleex1995.github.io', ...PROFILE, 'https://jasonleex1995.github.io/projects/dot-qr/']) {
     const bytes = DotQR.utf8(link), S = DotQR.maxInsetSide(bytes, { cache: {}, maxSide: N, version: PAGE_VERSION });
-    const now = DotQR.makeInset(bytes, DotQR.centerWindow(gridOf(hex), N, S), { cache: {}, version: PAGE_VERSION });
+    const now = DotQR.makeInset(bytes, DotQR.centerWindow(presetBits(name), N, S), { cache: {}, version: PAGE_VERSION });
     const before = DotQR.makeInset(bytes, DotQR.cropDrawing(bitsOf(hex), 32), { cache: {}, version: PAGE_VERSION });
     check(!!now && !!before && now.mask === before.mask && now.rotation === before.rotation && now.modules.every((v, i) => v === before.modules[i]),
       `${name} / ${link.length}-character link: the fixed square should give exactly the code the preset had before`);
@@ -576,7 +636,15 @@ const DotPhoto = require('./photo.js');
   const mark = (x, y) => y > 60 && y < 140 && x > 100 && x < 900 && (x % 40 < 3 || Math.abs(y - 100) < 1.5 && x % 80 < 40);
   const lettering = pic((x, y) => mark(x, y) ? 70 + grain(8) : 225 - 60 * x / 1000 + grain(8), 1000, 200);
   const blotchy = pic((x, y) => 215 + 14 * Math.sin(x / 23) * Math.cos(y / 31) + 9 * Math.sin((x + y) / 11) + grain(10), 450, 600);
-  for (const n of [16, 24, 32]) {
+  // The fleck must sit inside one cell: 304–313 px does at 16, 24 and 32, but at 31 (the page's grid since
+  // 2026-11-30) it straddles a cell corner — four cells, each part dark, and a few dots can stay. So at sizes
+  // where it would straddle, the same fleck goes in the middle of a cell (on the blank page, so no random draws change).
+  const fleckIn = n => {
+    const c = W / n, x0 = Math.round((Math.floor(n / 2) + 0.5) * c) - 5, g = blank.slice();
+    for (let y = x0; y < x0 + 10; y++) for (let x = x0; x < x0 + 10; x++) g[y * W + x] = 40;
+    return g;
+  };
+  for (const n of [16, 24, 31, 32]) {
     const tag = `photo ${n}×${n}`, cell = W / n;
     const centre = (cx, cy) => Math.hypot((cx + 0.5) * cell - W / 2, (cy + 0.5) * cell - W / 2);
     for (const style of DotPhoto.STYLES) for (const ink of [-1, 0, 1]) for (const invert of [false, true]) {
@@ -612,7 +680,8 @@ const DotPhoto = require('./photo.js');
       }
       check(bad === 0, `${tag} ${style}: a filled disk should be solid inside and clean outside (${bad} cells wrong)`);
     }
-    check(count(DotPhoto.toDots(DotPhoto.measure(dust, W, W, crop, n), {})) === 0, `${tag}: a lone fleck of dust should not leave a dot`);
+    const speck = Math.floor(304 / cell) === Math.floor(313 / cell) ? dust : fleckIn(n);
+    check(count(DotPhoto.toDots(DotPhoto.measure(speck, W, W, crop, n), {})) === 0, `${tag}: a lone fleck of dust inside one cell should not leave a dot`);
     check(count(DotPhoto.toDots(DotPhoto.measure(woven, W, W, crop, n), {})) === 0, `${tag}: Lines should read an even paper texture as grain, not as dots`);
     for (const style of DotPhoto.STYLES) {                    // more ink → more black dots (tidying may nudge by a few)
       const counts = [-1, -0.5, 0, 0.5, 1].map(ink => count(DotPhoto.toDots(DotPhoto.measure(ramp, W, W, crop, n), { style, ink })));
