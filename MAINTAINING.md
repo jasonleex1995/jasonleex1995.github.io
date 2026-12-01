@@ -59,7 +59,7 @@ git push
 |---|---|
 | 책 추가 | `books.html` |
 | 사진 / 그림 추가 | `assets/photos/` (+ 썸네일 `assets/photos/thumbs/`) 또는 `assets/drawings/` + `data/gallery.json` |
-| 프로젝트 추가 | `projects/<슬러그>/` + `data/projects.json` |
+| 프로젝트 추가 | `projects/<슬러그>/` + `data/projects.json` (+ 카드 미리보기 `assets/projects/`) |
 | 논문 추가 | `resume.html` (Publications) |
 | 경력 추가 | `resume.html` (Experience) |
 | 자기소개 수정 | `index.html` |
@@ -133,10 +133,14 @@ cp -r projects/_template projects/my-project   # 템플릿 복사
 
 ```json
 { "title": "제목", "venue": "ICCV", "year": 2026,
-  "url": "projects/my-project/", "description": "한 줄 요약" }
+  "url": "projects/my-project/", "description": "한 줄 요약",
+  "preview": { "video": "assets/projects/my-project.mp4", "image": "assets/projects/my-project.webp" } }
 ```
 
-> 인덱스 카드는 **썸네일 없이** 제목·부제(venue·year)·설명만 보여줍니다. 이미지는 각 프로젝트 페이지 안에서 자유롭게 쓰세요.
+> 인덱스 카드 위쪽에는 무엇을 하는 프로젝트인지 보여 주는 **16:9 미리보기**가 있습니다 (소리 없는 짧은 반복 영상 + 정지 이미지, `assets/projects/`; 페이지의 «Pause previews» 버튼으로 멈춤). 생략하면 글자만 있는 카드가 됩니다. 만드는 법은 `projects/README.md`의 «3. 카드 미리보기».
+>
+> 카드 설명(`description`)은 카드끼리 한 세트로 읽히게 같은 틀로 씁니다 — 영어 한 문장, 카드에서 3줄 안. 규칙은 `projects/README.md`의 «4. 카드 설명 문구».
+> 각 프로젝트 페이지의 소개 문단과 `<meta name="description">`도 카드와 같은 낱말로 맞춥니다 — 같은 문서의 «5. 프로젝트 페이지 소개 문단».
 
 자세한 절차는 `projects/README.md` 참고.
 

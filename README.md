@@ -23,6 +23,7 @@ assets/
   photos/         갤러리 사진 (웹용 압축본, 크게 보기용) — README.md 포함
     thumbs/       목록용 썸네일 (같은 파일명, 긴 변 1200px)
   drawings/       갤러리 그림 — README.md 포함
+  projects/       프로젝트 카드 미리보기 (<슬러그>.mp4 + .webp) — 만드는 법은 projects/README.md
 
 projects/         개별 프로젝트 페이지 (각 프로젝트 = 독립 HTML)
   _template/      새 프로젝트 페이지 시작 템플릿

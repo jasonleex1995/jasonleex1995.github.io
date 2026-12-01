@@ -628,6 +628,21 @@
     return { w: w, h: h, bits: out, x: x0, y: y0 };
   }
 
+  // The page's fixed drawing area (2026-11-30): the S×S square in the middle of an M×M drawing — all of it
+  // when S ≥ M — empty cells included, so the white box is the same whatever is drawn and every dot keeps
+  // its place. outside: some dark cell lies outside the square (a long link leaves a smaller one). Null if S < 1.
+  function centerWindow(bits, M, S) {
+    S = Math.min(S, M);
+    if (!(S >= 1)) return null;
+    var o = Math.floor((M - S) / 2), out = new Uint8Array(S * S), outside = false, x, y;
+    for (y = 0; y < M; y++) for (x = 0; x < M; x++) {
+      var v = bits[y * M + x];
+      if (x >= o && x < o + S && y >= o && y < o + S) out[(y - o) * S + (x - o)] = v;
+      else if (v) outside = true;
+    }
+    return { w: S, h: S, bits: out, x: o, y: o, outside: outside };
+  }
+
   // Up to version 18 (89 × 89). The link's own modules spread toward the middle as links get longer,
   // and a bigger code moves them out of the drawing's way: a 42-character link held only a 20 × 20
   // drawing at version 13, and holds 32 × 32 at 18. Past 18, finder look-alikes outside the drawing
@@ -919,7 +934,7 @@
   var API = {
     ECL: { L: 0, M: 1, Q: 2, H: 3 }, MAX_INSET_VERSION: MAX_INSET_VERSION, LINK_ERRORS: LINK_ERRORS,
     utf8: utf8, sizeOf: sizeOf, fits: fits, smallestVersion: smallestVersion,
-    makePlain: makePlain, cropDrawing: cropDrawing, makeInset: makeInset, maxInsetSide: maxInsetSide,
+    makePlain: makePlain, cropDrawing: cropDrawing, centerWindow: centerWindow, makeInset: makeInset, maxInsetSide: maxInsetSide,
     renderModules: renderModules, verify: verify,
     // exposed for tests
     _rsEncode: rsEncode, _rsCorrect: rsCorrect, _numDataCodewords: numDataCodewords, _numRawDataModules: numRawDataModules,

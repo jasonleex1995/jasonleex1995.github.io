@@ -15,6 +15,9 @@
    2b) Long links (48–67 bytes): every preset still sits whole in the 89 × 89 code; up to LINK_ERRORS of the
        link's codewords lie under it, and the code reads back by correcting exactly those. One byte more and
        the preset no longer fits. Reed–Solomon decoding itself is tested on random blocks.
+   2c) The page's fixed white square (2026-11-30): the 31 × 31 grid goes in whole, empty cells and all
+       (Q.centerWindow), so the 33 × 33 square is there before anything is drawn, every dot lands on its own
+       module, the presets' codes are exactly what they were, and a long link takes only the middle square.
    3) maxInsetSide tells the truth: a drawing that big fits, one module bigger does not.
    3b) Plain codes: with the mask chosen automatically, no finder look-alikes unless every mask has
        some — then the fewest (200 random links).
@@ -284,8 +287,8 @@ check(DotQR.maxInsetSide(DotQR.utf8('https://www.instagram.com/jasonleex1995/?hl
 // error correction, the preset drawn on load, and Remove tracking cleaning what is in the box.
 {
   const calls = [...html.matchAll(/Q\.(makeInset|maxInsetSide)\(state\.bytes, [^;]*?\{([^}]*)\}\)/g)];
-  const viaOpts = /var opts = \{[^}]*version: VERSION[^}]*\};\s*if \(quick && last\)[^\n]*\n\s*res = Q\.makeInset\(state\.bytes, d, opts\);/.test(html);
-  check(calls.length >= 3 && calls.every(m => /version: VERSION/.test(m[2])) && viaOpts,
+  const viaOpts = /var opts = \{[^}]*version: VERSION[^}]*\};\s*if \(quick && last\)[^\n]*\n\s*res = Q\.makeInset\(state\.bytes, win, opts\);/.test(html);
+  check(calls.length >= 2 && calls.every(m => /version: VERSION/.test(m[2])) && viaOpts,
     `every makeInset/maxInsetSide call in the page should pass version: VERSION (${calls.map(m => m[1] + '{' + m[2] + '}').join(' ; ')}; main solve ${viaOpts ? 'ok' : 'missing'})`);
   const pc = html.match(/function plainCode\(bytes\) \{[\s\S]*?\n    \}/);
   check(!!pc, 'could not find plainCode in index.html');
@@ -383,6 +386,83 @@ check(DotQR.maxInsetSide(DotQR.utf8('https://www.instagram.com/jasonleex1995/?hl
   if (res) checkInset(res, d, bytes, 'turned look-alike regression (logo + 7qb.me)', true);
   const old = DotQR.makeInset(bytes, d, { cache: {}, masks: [4], rotations: [2] });
   check(!!old && DotQR._lookalikes(old).length > 0, 'the look-alike detector misses the turned pattern (logo + 7qb.me, mask 4, turn 2)');
+}
+
+/* ---------- 2c) The page's fixed white square (2026-11-30) ---------- */
+// The grid is N × N and the code keeps a white square for all of it from the start: Q.centerWindow hands
+// makeInset the whole grid (a long link: the middle S × S), empty cells and all, so the square is there before
+// anything is drawn, is the same whatever is drawn, and every dot keeps its place. Its 33 cells are the frame
+// drawings of 19–31 dots got before, so the presets' codes must not change (user, 2026-11-30: QR size and the
+// drawing box are fixed, so the box should start out empty).
+{
+  const N = +((html.match(/var N = (\d+);/) || [])[1]);
+  check(N === 31, `the page's grid should be 31 × 31 (var N = ${N})`);
+  check(/var win = state\.bytes \? Q\.centerWindow\(state\.bits, state\.M, state\.maxSide\) : null;/.test(html) &&
+    /maxInsetSide\(state\.bytes, \{ cache: state\.cache, maxSide: N, version: VERSION \}\)/.test(html),
+    'regenerate should encode Q.centerWindow of the grid, with maxInsetSide capped at N');
+  const gridOf = hex => {
+    const out = new Uint8Array(N * N), w = hex.split(' ');
+    for (let y = 0; y < N; y++) { const v = parseInt(w[y], 16); for (let x = 0; x < N; x++) out[y * N + x] = (v >>> (31 - x)) & 1; }
+    return out;
+  };
+  {
+    const g = new Uint8Array(N * N); g[0] = 1;
+    const all = DotQR.centerWindow(g, N, N), mid = DotQR.centerWindow(g, N, 18), big = DotQR.centerWindow(g, N, 40);
+    check(!!all && all.w === N && all.x === 0 && all.bits[0] === 1 && !all.outside, 'centerWindow: S = N should be the whole grid');
+    check(!!mid && mid.w === 18 && mid.x === 6 && mid.y === 6 && mid.outside, 'centerWindow: an 18 × 18 square should sit at 6, 6 and see the corner dot outside');
+    check(!!big && big.w === N && !big.outside, 'centerWindow: S past the grid should be the whole grid');
+    check(DotQR.centerWindow(g, N, 0) === null, 'centerWindow: no square for S = 0');
+  }
+  for (const [name, hex] of Object.entries(presets)) {
+    const w = hex.split(' '), d = DotQR.cropDrawing(gridOf(hex), N);
+    check(w[31] === '00000000' && w.every(x => (parseInt(x, 16) & 1) === 0), `${name}: the 32nd word and bit 0 must stay empty (the grid is ${N} × ${N})`);
+    check(!!d && d.x === N - d.x - d.w && d.y === N - d.y - d.h,
+      `${name}: should sit centred on the ${N} × ${N} grid (left ${d && d.x}, right ${d && N - d.x - d.w}, top ${d && d.y}, bottom ${d && N - d.y - d.h})`);
+  }
+  for (const [name, hex] of Object.entries(presets)) for (const link of ['jasonleex1995.github.io', ...PROFILE, 'https://jasonleex1995.github.io/projects/dot-qr/']) {
+    const bytes = DotQR.utf8(link), S = DotQR.maxInsetSide(bytes, { cache: {}, maxSide: N, version: PAGE_VERSION });
+    const now = DotQR.makeInset(bytes, DotQR.centerWindow(gridOf(hex), N, S), { cache: {}, version: PAGE_VERSION });
+    const before = DotQR.makeInset(bytes, DotQR.cropDrawing(bitsOf(hex), 32), { cache: {}, version: PAGE_VERSION });
+    check(!!now && !!before && now.mask === before.mask && now.rotation === before.rotation && now.modules.every((v, i) => v === before.modules[i]),
+      `${name} / ${link.length}-character link: the fixed square should give exactly the code the preset had before`);
+  }
+  for (const n of [23, 31, 40, 47, 48, 54, 60, 67]) {
+    const link = ('https://jasonleex1995.github.io/' + 'abcdefghij'.repeat(5)).slice(0, n), bytes = DotQR.utf8(link);
+    const S = DotQR.maxInsetSide(bytes, { cache: {}, maxSide: N, version: PAGE_VERSION });
+    check(S === N, `${n}-byte link: the whole ${N} × ${N} grid should fit (got ${S})`);
+    const res = DotQR.makeInset(bytes, DotQR.centerWindow(new Uint8Array(N * N), N, S), { cache: {}, version: PAGE_VERSION });
+    check(!!res && res.art, `${n}-byte link: an empty grid should still give the white square`);
+    if (!res) continue;
+    const b = res.box, mid = (res.size - (N + 2)) / 2;
+    check(b.w === N + 2 && b.h === N + 2 && b.x === mid && b.y === mid,
+      `${n}-byte link: the white square should be ${N + 2} × ${N + 2} in the middle (got ${b.w} × ${b.h} at ${b.x}, ${b.y})`);
+    let dark = 0;
+    for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) dark += res.modules[y * res.size + x];
+    check(dark === 0, `${n}-byte link: the empty square should be all white (${dark} dark)`);
+    const v = DotQR.verify(res, bytes);
+    check(v.ok && (n > 47 || res.errors === 0), `${n}-byte link: the empty-square code should read back (ok ${v.ok}, link codewords under it ${res.errors})`);
+  }
+  {
+    const g = new Uint8Array(N * N), dots = [[0, 0], [N - 1, 0], [0, N - 1], [N - 1, N - 1], [15, 15], [3, 27], [27, 4]];
+    for (const [x, y] of dots) g[y * N + x] = 1;
+    for (const link of ['jasonleex1995.github.io', PROFILE[0], PROFILE[1]]) {
+      const bytes = DotQR.utf8(link), res = DotQR.makeInset(bytes, DotQR.centerWindow(g, N, N), { cache: {}, version: PAGE_VERSION });
+      check(!!res, `dots in place / ${link}: no code`);
+      if (!res) continue;
+      const b = res.box; let wrong = 0;
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (res.modules[(b.y + 1 + y) * res.size + b.x + 1 + x] !== g[y * N + x]) wrong++;
+      check(wrong === 0, `dots in place / ${link} (turn ${res.rotation}): ${wrong} grid cells don't show on their own module`);
+    }
+  }
+  {
+    const bytes = DotQR.utf8('https://jasonleex1995.github.io/' + 'a'.repeat(35) + '/'), S = DotQR.maxInsetSide(bytes, { cache: {}, maxSide: N, version: PAGE_VERSION });
+    check(S === 18, `68 bytes: the square should be 18 × 18 (got ${S})`);
+    check(DotQR.centerWindow(gridOf(presets.x), N, S).outside, '68 bytes: a 27 × 27 preset should lie partly outside the 18 × 18 square');
+    const g = new Uint8Array(N * N);
+    for (let y = 8; y < 22; y++) for (let x = 8; x < 22; x++) if ((x + y) % 3 === 0) g[y * N + x] = 1;
+    const win = DotQR.centerWindow(g, N, S), res = win && !win.outside ? DotQR.makeInset(bytes, win, { cache: {}, version: PAGE_VERSION }) : null;
+    check(!!res && res.box.w === S + 2 && DotQR.verify(res, bytes).ok, `68 bytes: a drawing inside the square should get a ${S + 2}-wide white square that reads back`);
+  }
 }
 
 /* ---------- 3) maxInsetSide matches what makeInset can actually do ---------- */

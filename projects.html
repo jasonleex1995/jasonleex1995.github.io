@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Projects &middot; Jason&rsquo;s Blog</title>
-  <meta name="description" content="Research projects by Jason Lee, with links to their project pages.">
+  <meta name="description" content="Things I made for myself: Dot QR, PRISM WING, and EXIF Frame. They all run in the browser.">
   <link rel="icon" href="assets/favicon.ico">
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -26,7 +26,14 @@
     <main id="main" tabindex="-1">
       <div class="container">
         <h1>Projects</h1>
-        <p class="lead muted">Research projects and their pages.</p>
+        <div class="projects-intro">
+          <p class="lead muted">Things I made for myself. They all run in the browser.</p>
+          <button type="button" class="filter-btn preview-toggle" id="preview-toggle" hidden>
+            <svg class="icon-pause" viewBox="0 0 10 10" aria-hidden="true"><rect x="1.5" y="1" width="2.5" height="8" rx="0.6"/><rect x="6" y="1" width="2.5" height="8" rx="0.6"/></svg>
+            <svg class="icon-play" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 1.2 L8.8 5 L2.5 8.8 Z"/></svg>
+            <span class="label">Pause previews</span>
+          </button>
+        </div>
 
         <div class="project-grid" id="project-list"></div>
         <p class="muted" id="projects-empty">New project pages will show up here as I publish them.</p>
@@ -49,29 +56,97 @@
       var listEl = document.getElementById('project-list');
       var emptyEl = document.getElementById('projects-empty');
 
+      // Previews: a short muted loop that plays only while the card is on screen. People who ask for
+      // less motion (prefers-reduced-motion) get the still image instead. The preview is decoration —
+      // the card's title and description already say what it shows — so it is hidden from screen readers.
+      // The «Pause previews» button stops them all (WCAG 2.2.2: moving content that starts by itself and
+      // lasts over 5 s needs a way to pause it); the choice is remembered on this device.
+      var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var toggle = document.getElementById('preview-toggle');
+      var videos = [], paused = false, blocked = false;
+      try { paused = localStorage.getItem('projectPreviews') === 'paused'; } catch (e) {}
+      // A browser may refuse to start video on its own (iOS Low Power Mode, a block-autoplay setting).
+      // Then nothing moves, so the button offers «Play previews» — and a press, being a tap, may start them.
+      function play(v) {
+        var p = v.play();
+        if (p && p.catch) p.catch(function (err) { if (err && err.name === 'NotAllowedError' && !paused) { blocked = true; showToggle(); } });
+      }
+      var watcher = 'IntersectionObserver' in window ? new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          e.target.dataset.onScreen = e.isIntersecting ? '1' : '';
+          if (e.isIntersecting && !paused) play(e.target);
+          else e.target.pause();
+        });
+      }, { threshold: 0.25 }) : null;
+      function showToggle() {
+        var still = paused || blocked;
+        toggle.classList.toggle('is-paused', still);
+        toggle.querySelector('.label').textContent = still ? 'Play previews' : 'Pause previews';
+      }
+      toggle.addEventListener('click', function () {
+        paused = blocked ? false : !paused;
+        blocked = false;
+        try { localStorage.setItem('projectPreviews', paused ? 'paused' : 'playing'); } catch (e) {}
+        videos.forEach(function (v) { if (paused) v.pause(); else if (!watcher || v.dataset.onScreen) play(v); });
+        showToggle();
+      });
+
+      function media(pv) {
+        if (!pv || !(pv.video || pv.image)) return null;
+        var el;
+        if (pv.video && !reduceMotion) {
+          el = document.createElement('video');
+          el.muted = true;                              // the property is what lets it play without a tap
+          el.setAttribute('muted', '');
+          el.setAttribute('playsinline', '');
+          el.loop = true;
+          el.preload = 'metadata';
+          if (pv.image) el.poster = pv.image;
+          el.src = pv.video;
+          if (watcher) watcher.observe(el); else el.autoplay = !paused;
+          videos.push(el);
+        } else if (pv.image) {
+          el = document.createElement('img');
+          el.src = pv.image;
+          el.alt = '';
+          el.loading = 'lazy';
+          el.decoding = 'async';
+        } else return null;
+        el.className = 'project-media';
+        el.setAttribute('aria-hidden', 'true');
+        return el;
+      }
+
       function card(p) {
         var a = document.createElement('a');
         a.className = 'project-card';
         a.href = p.url || '#';
 
+        var m = media(p.preview);
+        if (m) { a.classList.add('has-media'); a.appendChild(m); }
+
+        var body = document.createElement('div');
+        body.className = 'project-body';
+        a.appendChild(body);
+
         var h = document.createElement('h2');
         h.className = 'project-title';
         h.textContent = p.title || '';
-        a.appendChild(h);
+        body.appendChild(h);
 
         var venue = [p.venue, p.year].filter(Boolean).join(' ');
         if (venue) {
           var v = document.createElement('p');
           v.className = 'project-venue';
           v.textContent = venue;
-          a.appendChild(v);
+          body.appendChild(v);
         }
 
         if (p.description) {
           var d = document.createElement('p');
           d.className = 'project-desc';
           d.textContent = p.description;
-          a.appendChild(d);
+          body.appendChild(d);
         }
 
         return a;
@@ -86,6 +161,7 @@
           var frag = document.createDocumentFragment();
           projects.forEach(function (p) { frag.appendChild(card(p)); });
           listEl.appendChild(frag);
+          if (videos.length) { showToggle(); toggle.hidden = false; }   // nothing moves → no button
         })
         .catch(function () { emptyEl.lang = 'ko'; emptyEl.textContent = '프로젝트를 불러오지 못했습니다.'; });
     })();

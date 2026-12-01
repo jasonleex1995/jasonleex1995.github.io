@@ -530,8 +530,8 @@ li::marker { color: var(--subtle); }
   padding: 0;
   margin-block: var(--space-8);
   display: grid;
-  grid-template-columns: repeat(auto-fill, 260px);
-  justify-content: start;
+  /* cards with a 16:9 preview on top: three across at full width, two on tablets, one on phones */
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
   gap: var(--space-6);
 }
 
@@ -539,16 +539,52 @@ li::marker { color: var(--subtle); }
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  min-height: 260px;            /* square baseline (matches the 260px track); grows with content */
-  padding: 40px var(--space-6) var(--space-6);  /* extra top padding drops the title/venue down a touch (stays fixed, not centered) */
   text-decoration: none;
   color: inherit;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: transparent;
+  overflow: hidden;             /* the preview's top corners follow the card's radius */
   text-align: center;
   transition: border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
 }
+
+.project-body { padding: var(--space-6); }
+
+/* A card without a preview keeps the old text-only look: a square-ish box, title dropped a touch */
+.project-card:not(.has-media) .project-body { min-height: 260px; padding-top: 40px; }
+
+/* The preview: a short muted loop (or its still) — see projects/README.md */
+.project-media {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  pointer-events: none;         /* a tap on the preview opens the project like the rest of the card */
+}
+/* iOS draws a big play button over a video it won't autoplay (Low Power Mode); the still is enough */
+.project-media::-webkit-media-controls-start-playback-button { display: none !important; -webkit-appearance: none; }
+
+/* the global :focus-visible radius (2px) would square the preview's corners while the card has focus */
+.project-card:focus-visible { border-radius: 10px; }
+
+/* «Research projects…» with the Pause/Play previews button at the end of the line (below it on phones) */
+.projects-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-6);
+  margin-block: var(--space-4);
+}
+.projects-intro .lead { margin: 0; }
+.preview-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 0.45em; white-space: nowrap; min-width: 10.75em; }  /* same width for both labels, so it doesn't shift when pressed */
+.preview-toggle[hidden] { display: none; }
+.preview-toggle svg { width: 0.7em; height: 0.7em; fill: currentColor; flex: none; }
+.preview-toggle .icon-play, .preview-toggle.is-paused .icon-pause { display: none; }
+.preview-toggle.is-paused .icon-play { display: inline; }
 
 .project-card:hover {
   border-color: var(--accent);
@@ -664,6 +700,8 @@ main[tabindex="-1"]:focus { outline: none; }
   outline-offset: 2px;
   border-radius: 2px;
 }
+/* pill buttons keep their round ends while focused (the 2px above is meant for text links) */
+.filter-btn:focus-visible, .project-link:focus-visible { border-radius: 999px; }
 
 /* ---------- Reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {

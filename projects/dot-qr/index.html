@@ -127,7 +127,7 @@
         <h1>Dot QR</h1>
         <p class="lead muted">
           Type a link, draw a small black-and-white picture (or start from a photo), and get a QR code
-          with your drawing sitting in the middle &mdash; untouched, and still scannable. Everything runs in your browser.
+          with your drawing sitting in the middle &mdash; untouched, and still scannable. Everything runs in your browser; nothing is uploaded.
         </p>
         <noscript><p class="dq-warn">Dot QR needs JavaScript to draw and build the code.</p></noscript>
 
@@ -146,7 +146,7 @@
           <section class="dq-panel" aria-labelledby="dq-draw-h">
             <div class="dq-panel-head">
               <h2 class="dq-label" id="dq-draw-h">Drawing</h2>
-              <span class="dq-hint">32 &times; 32</span>
+              <span class="dq-hint">31 &times; 31</span>
             </div>
             <div class="dq-row dq-row--spread">
               <div class="dq-seg" role="group" aria-label="Tool">
@@ -181,8 +181,8 @@
               <input type="file" id="dq-photo-file" accept="image/*" hidden>
             </div>
             <p class="dq-warn" id="dq-photo-err" role="alert" hidden></p>
-            <p class="dq-hint">Click or drag to draw; switch to Erase (or right-drag) to remove dots. Only what you draw goes
-              into the code &mdash; empty space around it is cropped away.</p>
+            <p class="dq-hint">Click or drag to draw; switch to Erase (or right-drag) to remove dots. The grid is the white
+              square in the middle of the code, dot for dot &mdash; each dot lands exactly where you put it.</p>
           </section>
 
           <section class="dq-panel" aria-labelledby="dq-qr-h">
@@ -269,7 +269,7 @@
         <div class="dq-notes">
           <h2>Tips</h2>
           <ul>
-            <li>Every code is 89&nbsp;&times;&nbsp;89 dots with your drawing in the middle. Links up to about 65 characters hold a full 32&nbsp;&times;&nbsp;32 drawing &mdash; past about 47, a few of the link&rsquo;s dots sit under the drawing and the code&rsquo;s error correction fills them in. A link copied from an app often ends in tracking (?utm_&hellip;) &mdash; <b>Remove tracking</b> takes it off. Otherwise, a link shortener helps.</li>
+            <li>Every code is 89&nbsp;&times;&nbsp;89 dots with a white square in the middle for the 31&nbsp;&times;&nbsp;31 grid &mdash; it&rsquo;s there before you draw, and every dot lands where you put it. Links up to about 67 characters get the whole square; past about 47, a few of the link&rsquo;s dots sit under it and the code&rsquo;s error correction fills them in. Longer links get a smaller square (dashed on the grid). A link copied from an app often ends in tracking (?utm_&hellip;) &mdash; <b>Remove tracking</b> takes it off. Otherwise, a link shortener helps.</li>
             <li>Photos work best cropped tight around one simple subject.</li>
             <li>Before printing, scan the download with your phone. Print it at least 5&nbsp;cm (2&nbsp;in) wide and keep the white border &mdash; with a transparent background, keep the area around the code light and empty instead.</li>
           </ul>
@@ -296,21 +296,28 @@
   (function () {
     'use strict';
     var Q = window.DotQR, DL = window.DotLink;
-    // Every code is the same size: version 18, 89 × 89 dots. A 32 × 32 drawing fits in the middle of it
+    // Every code is the same size: version 18, 89 × 89 dots. The 31 × 31 grid fits in the middle of it
     // for any link of up to 67 bytes: up to 47 with its box clear, past that with up to Q.LINK_ERRORS of the
     // link's codewords under the drawing, put back by the code's error correction (longer links leave room
     // for less; see README «긴 링크»).
     var VERSION = Q.MAX_INSET_VERSION;
+    // The grid is N × N, and the code keeps a white square for all of it — the grid plus a one-dot frame,
+    // 33 × 33 — from the moment there is a link: empty until something is drawn, the same whatever is drawn,
+    // every dot where it was drawn (Q.centerWindow). 33 is the frame every drawing of 19–31 dots got before
+    // (it takes in the four alignment squares round the middle), so the presets' codes didn't change. A link
+    // past 67 bytes leaves a smaller square: the dashed one in the middle of the grid (README «고정 흰 상자»).
+    var N = 31;
 
     /* ============================================================
-       1. Presets — 32×32, one hex word per row (bit 31 = left). One-colour marks for the links people
+       1. Presets — one 32-bit hex word per row (bit 31 = left); the grid is 31 × 31, so bit 0 and the
+          32nd word are always 0 (check.js). One-colour marks for the links people
           share: x, linkedin and arxiv (white mark in a black rounded square), github (the Octicons mark:
           white cat in a black disc), huggingface (the hugging face, hands in front), project (a globe,
           for a project page — the 🌐 of research READMEs), link (a chain link, the 🔗, for any other link),
           home (the usual home icon: a thick roof over a solid house with a big door, for a personal homepage) and
           email (a white envelope in the badge, like the macOS Mail icon). 27 × 27 each, the house 29 × 27 (its roof
-          runs past the walls): in the 89 × 89 code the white frame is 33 cells wide along any side of 19–31 cells
-          (it takes in the four alignment squares round the middle), so 27 fills it with 3 white cells
+          runs past the walls), centred on the grid: in the 89 × 89 code the white square is 33 cells (the grid
+          plus a one-cell frame), so 27 fills it with 3 white cells
           to spare on each side (2 beside the house's eave tips). They fit any link of up to 67 bytes
           (past 47 with a few of the link's codewords under them, which error correction puts back).
        ============================================================ */
@@ -332,10 +339,10 @@
       arxiv: 'Some phone cameras struggle with this badge’s big black square on low-contrast screens and slides.'
     };
     // A long link leaves a few of its own codewords under the drawing (res.errors; README «긴 링크»).
-    var LONG_NOTE = 'This link is long, so a few of its dots sit under the drawing — the code’s error correction ' +
+    var LONG_NOTE = 'This link is long, so a few of its dots sit under the white square — the code’s error correction ' +
       'fills them in, leaving it a little less room for dim or low-contrast photos.';
     function presetNote() {
-      if (state.M !== 32) return '';
+      if (state.M !== N) return '';
       for (var name in PRESET_NOTES) {
         if (!PRESETS[name]) continue;                           // a note whose preset was renamed or removed
         var b = presetBits(name), same = true;
@@ -345,10 +352,11 @@
       return '';
     }
     function presetBits(name) {
-      var out = new Uint8Array(32 * 32);
+      var out = new Uint8Array(N * N);
       PRESETS[name].split(' ').forEach(function (hex, y) {
+        if (y >= N) return;                                   // the 32nd word is always 0 (check.js)
         var v = parseInt(hex, 16);
-        for (var x = 0; x < 32; x++) out[y * 32 + x] = (v >>> (31 - x)) & 1;
+        for (var x = 0; x < N; x++) out[y * N + x] = (v >>> (31 - x)) & 1;
       });
       return out;
     }
@@ -370,10 +378,10 @@
       gridLive: $('dq-grid-live')
     };
     var state = {
-      M: 32, bits: presetBits('project'), tool: 1, undo: [],
+      M: N, bits: presetBits('project'), tool: 1, undo: [],
       link: '', bytes: null, cacheFor: null, cache: null, maxSide: 0,
       res: null, drawing: null, warn: '', fakes: 0, last: null,
-      cursor: { x: 16, y: 16 }, hover: null
+      cursor: { x: (N - 1) / 2, y: (N - 1) / 2 }, hover: null
     };
 
     // Set an element's text only when it changes, so live regions don't repeat themselves.
@@ -397,7 +405,8 @@
       if (!link) { announce(els.encoded, 'Paste or type a link.'); els.cleanRow.hidden = true; return; }
       var n = state.bytes.length, ascii = !/[^\x00-\x7f]/.test(link), S = state.maxSide;
       var text = (link !== raw ? 'In the code: ' + link + ' · ' : '') + n + (ascii ? ' characters' : ' bytes') + ' · ';
-      text += S >= 6 ? 'drawings up to ' + S + ' × ' + S + ' fit in the middle'
+      text += S >= state.M ? 'the whole ' + S + ' × ' + S + ' grid fits in the middle'
+        : S >= 6 ? 'only the dashed ' + S + ' × ' + S + ' square in the middle of the grid fits'
         : S > 0 ? 'only tiny drawings (up to ' + S + ' × ' + S + ') fit — try a link shortener'
         : 'too long to fit a drawing — try a link shortener';
       announce(els.encoded, text);
@@ -434,20 +443,25 @@
       state.bytes = state.link ? Q.utf8(state.link) : null;
       if (state.cacheFor !== state.link) {                    // per-link work, done once per link
         state.cacheFor = state.link; state.cache = {}; state.last = null;
-        state.maxSide = state.bytes ? Q.maxInsetSide(state.bytes, { cache: state.cache, maxSide: 32, version: VERSION }) : 0;
+        state.maxSide = state.bytes ? Q.maxInsetSide(state.bytes, { cache: state.cache, maxSide: N, version: VERSION }) : 0;
       }
       updateEncoded();
+      // What goes in the code is the square in the middle of the grid, empty cells and all (the whole grid
+      // unless the link is long): the white square is there before anything is drawn, the same whatever is
+      // drawn, and every dot stays where it was drawn. d (what was drawn, cropped) is for the info line.
       var res = null, warn = '', d = Q.cropDrawing(state.bits, state.M);
+      var win = state.bytes ? Q.centerWindow(state.bits, state.M, state.maxSide) : null;
       state.drawing = d;
-      if (state.bytes && d) {
+      if (win && win.outside) warn = 'toobig';                 // a long link's smaller square, and dots outside it
+      else if (win) {
         var last = state.last, rots = [0, 1, 2, 3];
         if (last) rots = [last.rot].concat(rots.filter(function (r) { return r !== last.rot; }));   // keep the markers still
         var opts = { cache: state.cache, rotations: rots, version: VERSION };
         if (quick && last) { opts.masks = [last.mask]; opts.seed = last.seed; }
-        res = Q.makeInset(state.bytes, d, opts);
-        if (!res && quick) res = Q.makeInset(state.bytes, d, { cache: state.cache, rotations: rots, version: VERSION });
-        if (!res) warn = 'toobig';
-      }
+        res = Q.makeInset(state.bytes, win, opts);
+        if (!res && quick) res = Q.makeInset(state.bytes, win, { cache: state.cache, rotations: rots, version: VERSION });
+        if (!res) warn = 'fallback';                           // maxInsetSide promised this square: never expected
+      } else if (state.bytes && d) warn = 'toobig';            // this link leaves no square at all
       if (!res && state.bytes) res = plainCode(state.bytes);
       if (res && !Q.verify(res, state.bytes).ok) {             // never expected — fall back rather than show a dud
         res = plainCode(state.bytes); warn = 'fallback';
@@ -483,23 +497,23 @@
       if (c.width !== W) { c.width = c.height = W; c.style.width = c.style.height = (W / dpr) + 'px'; }
       return px;
     }
-    // An M×M dot grid: white paper, light grid lines (darker every 8), ink dots.
+    // An M×M dot grid: white paper, light grid lines (darker every 8 dots out from the middle — on an odd
+    // grid they start by framing the centre row and column, so the darker lines sit symmetrically), ink dots.
     function paintGrid(ctx, M, bits, px, dpr) {
-      var W = px * M, lw = Math.max(1, Math.round(dpr));
+      var W = px * M, lw = Math.max(1, Math.round(dpr)), c = Math.floor(M / 2);
       ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, W);
       for (var i = 1; i < M; i++) {
-        ctx.fillStyle = i % 8 === 0 ? GRID_MAJOR : GRID;
+        var major = M % 2 ? (i <= c ? (c - i) % 8 === 0 : (i - c - 1) % 8 === 0) : i % 8 === 0;
+        ctx.fillStyle = major ? GRID_MAJOR : GRID;
         ctx.fillRect(i * px, 0, lw, W); ctx.fillRect(0, i * px, W, lw);
       }
       ctx.fillStyle = INK;
       for (var y = 0; y < M; y++) for (var x = 0; x < M; x++) if (bits[y * M + x]) ctx.fillRect(x * px, y * px, px, px);
     }
-    // How big a drawing this link can hold, as a dashed square centred on drawing d (only its size
-    // matters — it is cropped and centred in the code). veil: it doesn't fit, so fade what's outside.
-    function paintLimit(ctx, M, d, px, dpr, veil) {
-      var s = state.maxSide, W = px * M;
-      var cx = d ? d.x + d.w / 2 : M / 2, cy = d ? d.y + d.h / 2 : M / 2;
-      var sx = Math.min(M - s, Math.max(0, Math.round(cx - s / 2))), sy = Math.min(M - s, Math.max(0, Math.round(cy - s / 2)));
+    // The smaller square a long link leaves for the drawing, dashed, in the middle of the grid — the same
+    // square Q.centerWindow puts in the code, dot for dot. veil: something is drawn outside it, so fade the outside.
+    function paintLimit(ctx, M, px, dpr, veil) {
+      var s = state.maxSide, W = px * M, sx = Math.floor((M - s) / 2), sy = sx;
       if (veil) {
         ctx.fillStyle = VEIL;
         ctx.fillRect(0, 0, W, sy * px); ctx.fillRect(0, (sy + s) * px, W, W - (sy + s) * px);
@@ -518,7 +532,7 @@
       var c = els.canvas, M = state.M, dpr = window.devicePixelRatio || 1;
       var px = fitCanvas(c, els.board, M), ctx = c.getContext('2d');
       paintGrid(ctx, M, state.bits, px, dpr);
-      if (state.bytes && state.maxSide < M && state.maxSide > 0) paintLimit(ctx, M, state.drawing, px, dpr, state.warn === 'toobig');
+      if (state.bytes && state.maxSide < M && state.maxSide > 0) paintLimit(ctx, M, px, dpr, state.warn === 'toobig');
       var mark = null, keyFocus = false;
       try { keyFocus = c.matches(':focus-visible'); } catch (e) { keyFocus = true; }   // older Safari: no :focus-visible
       if (document.activeElement === c && keyFocus) mark = state.cursor;
@@ -652,8 +666,9 @@
     function updateInfo() {
       var res = state.res, d = state.drawing;
       announce(els.meta, res ? res.size + ' × ' + res.size : '');
-      var head = !res ? '' : res.art ? 'Your ' + d.w + ' × ' + d.h + ' drawing sits in the middle, untouched. '
-        : d ? 'Plain code — the drawing doesn’t fit with this link. ' : 'Plain code — draw something to put it in the middle. ';
+      var head = !res ? '' : res.art ? (d ? 'Your ' + d.w + ' × ' + d.h + ' drawing sits in the middle, untouched. '
+          : 'The white square in the middle is for your drawing. ')
+        : d ? 'Plain code — the drawing doesn’t fit with this link. ' : 'Plain code — this link leaves no room for a drawing. ';
       var tick = res ? '✓ Reads back as your ' + (/^[a-z][a-z0-9+\-]*:/i.test(state.link) ? 'link' : 'text') : '';
       if (els.status.textContent !== head + tick) {
         els.status.textContent = head;
@@ -662,9 +677,9 @@
       var warn = '', S = state.maxSide;
       if (state.warn === 'toobig') {
         warn = S >= 6
-          ? 'This drawing is ' + d.w + ' × ' + d.h + ', but with this link only drawings up to ' + S + ' × ' + S +
-            ' fit in the middle (the dashed square). Draw smaller, or use a shorter link — a link shortener helps.'
-          : S > 0 ? 'This link leaves room only for a tiny drawing (up to ' + S + ' × ' + S + '), so this is a plain code. Try a link shortener.'
+          ? 'With this link only the dashed ' + S + ' × ' + S + ' square goes in the code, and part of your drawing is outside it. ' +
+            'Keep the drawing inside the square, or use a shorter link — a link shortener helps.'
+          : S > 0 ? 'This link leaves room only for a tiny drawing (the dashed ' + S + ' × ' + S + ' square), so this is a plain code. Try a link shortener.'
           : 'This link is too long to leave room for a drawing, so this is a plain code. Try a link shortener.';
       } else if (state.warn === 'fallback') warn = 'Couldn’t fit the drawing, so this is a plain code.';
       else if (state.warn === 'huge') warn = 'This link is too long for a QR code.';
@@ -727,7 +742,7 @@
     });
     // Each preset button carries a small picture of its drawing (crisp: whole device pixels per dot).
     document.querySelectorAll('[data-preset]').forEach(function (btn) {
-      var d = Q.cropDrawing(presetBits(btn.dataset.preset), 32), side = Math.max(d.w, d.h);
+      var d = Q.cropDrawing(presetBits(btn.dataset.preset), N), side = Math.max(d.w, d.h);
       var c = document.createElement('canvas'), W = Math.round(18 * (window.devicePixelRatio || 1)), ctx = c.getContext('2d');
       c.width = c.height = W; c.className = 'dq-thumb'; c.setAttribute('aria-hidden', 'true');
       ctx.fillStyle = INK;
@@ -739,7 +754,7 @@
     document.querySelectorAll('[data-preset]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         pushUndo();
-        setGrid(32, presetBits(btn.dataset.preset));
+        setGrid(N, presetBits(btn.dataset.preset));
         regenerate(false);
       });
     });
@@ -780,8 +795,8 @@
     };
     var photo = null;                       // working copy: { w, h, gray, canvas }, long side ≤ LONG_SIDE
     var view = { x: 0, y: 0, size: 1 };     // the square crop, in working-copy pixels (may run past the edges)
-    var popt = { style: 'lines', ink: 0, invert: false, n: 32 };
-    var pm = null, pbits = null, fitTimer = 0, loadSeq = 0;
+    var popt = { style: 'lines', ink: 0, invert: false, n: N };
+    var pm = null, pbits = null, loadSeq = 0;
 
     function photoError(msg) {
       msg = msg || 'Couldn’t open that file as a picture. Try a JPEG or PNG.';
@@ -876,7 +891,6 @@
 
     var photoPending = false;
     function schedulePhoto() {
-      clearTimeout(fitTimer);                                  // a pending fit check is about the old dots
       if (photoPending) return;
       photoPending = true;
       requestAnimationFrame(function () { photoPending = false; renderPhoto(); });
@@ -891,7 +905,7 @@
       drawCrop();
       currentDots();
       var d = Q.cropDrawing(pbits, popt.n), fit = fitOf(d);
-      drawDots(d, fit === 'no');
+      drawDots(!fit);
       photoStatus(d, fit);
     }
     function drawCrop() {
@@ -905,44 +919,34 @@
       ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(photo.canvas, x0, y0, x1 - x0, y1 - y0, (x0 - view.x) * k, (y0 - view.y) * k, (x1 - x0) * k, (y1 - y0) * k);
     }
-    function drawDots(d, veil) {
+    function drawDots(veil) {
       var n = popt.n, dpr = window.devicePixelRatio || 1, px = fitCanvas(pels.dots, pels.dotsFrame, n), ctx = pels.dots.getContext('2d');
       paintGrid(ctx, n, pbits, px, dpr);
-      if (state.bytes && state.maxSide > 0 && state.maxSide < n) paintLimit(ctx, n, d, px, dpr, veil);
+      if (state.bytes && state.maxSide > 0 && state.maxSide < n) paintLimit(ctx, n, px, dpr, veil);
       pels.dotsCap.textContent = 'Dots · ' + n + ' × ' + n + ' grid';
     }
 
-    // Does drawing d fit in the middle with this link? Within the square maxInsetSide promises: yes.
-    // Wider than it both ways: no. Only wider one way: ask makeInset (debounced in photoStatus).
+    // Do the dots fit with this link? The code takes the square in the middle of the grid, dot for dot — the
+    // whole grid unless the link is long (then the dashed square): they fit when every dot is inside it.
     function fitOf(d) {
-      if (!d || !state.bytes) return 'yes';
-      if (Math.max(d.w, d.h) <= state.maxSide) return 'yes';
-      if (Math.min(d.w, d.h) > state.maxSide) return 'no';
-      return 'maybe';
+      if (!d || !state.bytes) return true;
+      var w = Q.centerWindow(pbits, popt.n, state.maxSide);
+      return !!w && !w.outside;
     }
     function photoStatus(d, fit) {
-      clearTimeout(fitTimer);
       pels.use.disabled = !d;
       var warn = '', text = '';
       if (!d) warn = 'No black dots — move Ink toward “more”, or try Invert.';
       else if (!state.bytes) text = d.w + ' × ' + d.h + ' dots.';
-      else if (fit === 'yes') text = d.w + ' × ' + d.h + ' dots — fits in the middle with this link.';
-      else if (fit === 'no') warn = tooBigText(d);
-      else {
-        text = d.w + ' × ' + d.h + ' dots — checking whether it fits…';
-        fitTimer = setTimeout(function () {
-          var ok = !!Q.makeInset(state.bytes, d, { cache: state.cache, version: VERSION });
-          showPhotoStatus(ok ? d.w + ' × ' + d.h + ' dots — fits in the middle with this link.' : '', ok ? '' : tooBigText(d), ok);
-          if (!ok) drawDots(d, true);
-        }, 250);
-      }
-      showPhotoStatus(text, warn, fit === 'yes' && !!d && !!state.bytes);
+      else if (fit) text = d.w + ' × ' + d.h + ' dots — fits in the middle with this link.';
+      else warn = tooBigText();
+      showPhotoStatus(text, warn, fit && !!d && !!state.bytes);
     }
-    function tooBigText(d) {
+    function tooBigText() {
       var S = state.maxSide;
       if (S < 6) return 'This link is too long to leave room for these dots — try a link shortener, or the code will be plain.';
-      return 'These dots are ' + d.w + ' × ' + d.h + ', but with this link only drawings up to ' + S + ' × ' + S +
-        ' fit in the middle — zoom out, or shorten the link (Remove tracking, or a link shortener), or the code will be plain.';
+      return 'With this link only the dashed ' + S + ' × ' + S + ' square in the middle goes in the code, and some of these dots are outside it' +
+        ' — zoom out, or shorten the link (Remove tracking, or a link shortener), or the code will be plain.';
     }
     function showPhotoStatus(text, warn, ok) {
       if (pels.status.textContent !== text + (ok ? ' ✓' : '')) {
@@ -1055,7 +1059,7 @@
     pels.change.addEventListener('click', openPicker);
     pels.file.addEventListener('change', function () { loadPhoto(pels.file.files && pels.file.files[0]); });
     pels.cancel.addEventListener('click', function () { pels.dlg.close(); });
-    pels.dlg.addEventListener('close', function () { clearTimeout(fitTimer); pointers.clear(); startGesture(); });
+    pels.dlg.addEventListener('close', function () { pointers.clear(); startGesture(); });
     pels.use.addEventListener('click', function () {
       if (!photo) return;
       var bits = currentDots().slice();                        // not the last frame: a setting may have just changed

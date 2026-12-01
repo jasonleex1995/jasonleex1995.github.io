@@ -1,7 +1,7 @@
 {
   "projects": [
-    { "title": "Dot QR", "venue": "Side Project", "year": 2026, "url": "projects/dot-qr/", "description": "Draw a small black-and-white picture — or start from a photo — and get a QR code with it sitting in the middle, untouched and still scannable." },
-    { "title": "PRISM WING", "venue": "Side Project", "year": 2026, "url": "projects/prism-wing/", "description": "An arcade flight-shooter roguelite — its design, development, and QA all done with Claude Code alone." },
-    { "title": "EXIF Frame", "venue": "Side Project", "year": 2026, "url": "projects/exif-frame/", "description": "Reads a JPEG's EXIF and frames the photo with its camera, lens, and shooting settings." }
+    { "title": "Dot QR", "venue": "Side Project", "year": 2026, "url": "projects/dot-qr/", "description": "Turn your link into a QR code with your own dot drawing in the middle.", "preview": { "video": "assets/projects/dot-qr.mp4", "image": "assets/projects/dot-qr.webp" } },
+    { "title": "PRISM WING", "venue": "Side Project", "year": 2026, "url": "projects/prism-wing/", "description": "Survive till the end by upgrading your weapons and elements.", "preview": { "video": "assets/projects/prism-wing.mp4", "image": "assets/projects/prism-wing.webp" } },
+    { "title": "EXIF Frame", "venue": "Side Project", "year": 2026, "url": "projects/exif-frame/", "description": "Frame your photo with its metadata: the camera, lens, settings, and date.", "preview": { "video": "assets/projects/exif-frame.mp4", "image": "assets/projects/exif-frame.webp" } }
   ]
 }
