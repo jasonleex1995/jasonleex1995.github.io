@@ -18,8 +18,8 @@
    2c) The page's fixed white square (2026-11-30): the 31 × 31 grid goes in whole, empty cells and all
        (Q.centerWindow), so the 33 × 33 square is there before anything is drawn, every dot lands on its own
        module, the presets' codes are exactly what they were (and match recorded fingerprints), and a long link
-       takes only the middle square — its edges exact, the dashed square drawn where it is, and dots outside it
-       warned about, never dropped. The page's presetBits, fitOf and paintLimit run here as they are.
+       takes only the middle square — its edges exact, the dashed square's offset the same as the window's, and the
+       page's 'toobig' lines in place (read from its source). The page's presetBits and fitOf run here as they are.
    3) maxInsetSide tells the truth: a drawing that big fits, one module bigger does not.
    3b) Plain codes: with the mask chosen automatically, no finder look-alikes unless every mask has
        some — then the fewest (200 random links).
@@ -454,8 +454,8 @@ check(DotQR.maxInsetSide(DotQR.utf8('https://www.instagram.com/jasonleex1995/?hl
   // (a plain code and the reason) — never a code that silently leaves dots out. Every solve encodes the square.
   check(/if \(win && win\.outside\) warn = 'toobig';/.test(html), 'regenerate: dots outside a long link’s square should give the toobig warning');
   check(/\} else if \(state\.bytes && d\) warn = 'toobig';/.test(html), 'regenerate: a drawing when the link leaves no square should give the toobig warning');
-  const solves = [...html.matchAll(/Q\.makeInset\(state\.bytes, (\w+),/g)].map(m => m[1]);
-  check(solves.length >= 2 && solves.every(a => a === 'win'), `regenerate: every makeInset call should encode the square (win), not the cropped drawing (${solves})`);
+  const allSolves = (html.match(/makeInset\(/g) || []).length, onWin = (html.match(/Q\.makeInset\(state\.bytes, win[,)]/g) || []).length;
+  check(allSolves >= 2 && onWin === allSolves, `regenerate: every makeInset call should encode the square (win), not the cropped drawing (${onWin} of ${allSolves} calls pass win)`);
   // The square's edges, both sides: with S = 18 it is cells 6–23 of the 31.
   for (const [x, y, inside] of [[5, 15, 0], [6, 15, 1], [23, 15, 1], [24, 15, 0], [15, 5, 0], [15, 6, 1], [15, 23, 1], [15, 24, 0]]) {
     const g = new Uint8Array(N * N); g[y * N + x] = 1;

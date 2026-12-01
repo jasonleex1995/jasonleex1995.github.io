@@ -945,7 +945,7 @@
       var S = state.maxSide;
       if (S < 6) return 'This link is too long to leave room for these dots — try a link shortener, or the code will be plain.';
       return 'With this link only the dashed ' + S + ' × ' + S + ' square in the middle goes in the code, and some of these dots are outside it' +
-        ' — move or zoom the photo to bring them inside, or shorten the link (Remove tracking, or a link shortener), or the code will be plain.';
+        ' — shorten the link (Remove tracking, or a link shortener), or frame the photo so its dots fall inside; otherwise the code will be plain.';
     }
     function showPhotoStatus(text, warn, ok) {
       if (pels.status.textContent !== text + (ok ? ' ✓' : '')) {
