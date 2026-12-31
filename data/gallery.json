@@ -1,21 +1,21 @@
 {
   "items": [
-    { "type": "drawing", "file": "202612.webp", "date": "2026-12", "caption": "", "alt": "" },
-    { "type": "drawing", "file": "202611.webp", "date": "2026-11", "caption": "", "alt": "" },
-    { "type": "drawing", "file": "202609.webp", "date": "2026-09", "caption": "", "alt": "" },
-    { "type": "drawing", "file": "202607.webp", "date": "2026-07", "caption": "", "alt": "" },
-    { "type": "drawing", "file": "202606.webp", "date": "2026-06", "caption": "", "alt": "" },
-    { "type": "drawing", "file": "202605.webp", "date": "2026-05", "caption": "", "alt": "" },
-    { "type": "photo", "file": "202612.webp", "date": "2026-12", "caption": "", "alt": "" },
-    { "type": "photo", "file": "202611.webp", "date": "2026-11", "caption": "", "alt": "" },
-    { "type": "photo", "file": "202610.webp", "date": "2026-10", "caption": "", "alt": "" },
-    { "type": "photo", "file": "202609.webp", "date": "2026-09", "caption": "", "alt": "" },
-    { "type": "photo", "file": "202608.webp", "date": "2026-08", "caption": "", "alt": "" },
-    { "type": "photo", "file": "202607.webp", "date": "2026-07", "caption": "", "alt": "" },
-    { "type": "photo", "file": "202606.webp", "date": "2026-06", "caption": "", "alt": "" },
-    { "type": "photo", "file": "202605.webp", "date": "2026-05", "caption": "", "alt": "" },
-    { "type": "photo", "file": "202604.webp", "date": "2026-04", "caption": "", "alt": "" },
-    { "type": "photo", "file": "202603.webp", "date": "2026-03", "caption": "", "alt": "" },
-    { "type": "photo", "file": "202602.webp", "date": "2026-02", "caption": "", "alt": "" }
+    { "type": "drawing", "file": "202612.webp", "date": "2026-12", "w": 900, "h": 900, "caption": "", "alt": "" },
+    { "type": "drawing", "file": "202611.webp", "date": "2026-11", "w": 1515, "h": 1524, "caption": "", "alt": "" },
+    { "type": "drawing", "file": "202609.webp", "date": "2026-09", "w": 1779, "h": 1733, "caption": "", "alt": "" },
+    { "type": "drawing", "file": "202607.webp", "date": "2026-07", "w": 1600, "h": 1251, "caption": "", "alt": "" },
+    { "type": "drawing", "file": "202606.webp", "date": "2026-06", "w": 537, "h": 780, "caption": "", "alt": "" },
+    { "type": "drawing", "file": "202605.webp", "date": "2026-05", "w": 699, "h": 703, "caption": "", "alt": "" },
+    { "type": "photo", "file": "202612.webp", "date": "2026-12", "w": 2245, "h": 2400, "caption": "", "alt": "" },
+    { "type": "photo", "file": "202611.webp", "date": "2026-11", "w": 2400, "h": 2202, "caption": "", "alt": "" },
+    { "type": "photo", "file": "202610.webp", "date": "2026-10", "w": 2241, "h": 2400, "caption": "", "alt": "" },
+    { "type": "photo", "file": "202609.webp", "date": "2026-09", "w": 1542, "h": 2400, "caption": "", "alt": "" },
+    { "type": "photo", "file": "202608.webp", "date": "2026-08", "w": 2400, "h": 1794, "caption": "", "alt": "" },
+    { "type": "photo", "file": "202607.webp", "date": "2026-07", "w": 2400, "h": 1776, "caption": "", "alt": "" },
+    { "type": "photo", "file": "202606.webp", "date": "2026-06", "w": 1728, "h": 2400, "caption": "", "alt": "" },
+    { "type": "photo", "file": "202605.webp", "date": "2026-05", "w": 2400, "h": 2206, "caption": "", "alt": "" },
+    { "type": "photo", "file": "202604.webp", "date": "2026-04", "w": 2293, "h": 2400, "caption": "", "alt": "" },
+    { "type": "photo", "file": "202603.webp", "date": "2026-03", "w": 2262, "h": 2400, "caption": "", "alt": "" },
+    { "type": "photo", "file": "202602.webp", "date": "2026-02", "w": 1542, "h": 2400, "caption": "", "alt": "" }
   ]
 }

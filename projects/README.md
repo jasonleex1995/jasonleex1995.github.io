@@ -40,7 +40,7 @@ cp -r projects/_template projects/my-project
 - `preview`: 카드 위쪽의 미리보기 (생략 가능 — 없으면 예전처럼 글자만 있는 카드). 아래 «3. 카드 미리보기»
 
 저장 후 push하면 Projects 탭에 카드가 나타납니다. (목록이 비어 있으면 «New project pages will show up here as I publish them.» 문구가 보여요.)
-`projects.html`의 `<meta name="description">`(검색 결과에 뜨는 글)은 프로젝트 이름을 나열하니, 프로젝트를 더하거나 빼면 그것도 고치세요.
+`projects.html`의 `<meta name="description">`과 `og:description`(검색 결과·공유 카드에 뜨는 글)은 프로젝트 이름을 나열하니, 프로젝트를 더하거나 빼면 둘 다 고치세요.
 
 ### 3. 카드 미리보기 (2026-11-30부터)
 설명만으로는 무엇을 하는 프로젝트인지 알기 어려워서, 카드 위쪽에 **16:9 미리보기**를 둡니다.
@@ -110,7 +110,7 @@ cwebp -q 85 still.png -o assets/projects/my-project.webp
 - **모든 프로젝트에 해당하는 말은 쓰지 않습니다** (Claude Code로 만들었다 등). 다만 사진·링크를 다루는 도구는
   «Everything runs in your browser; nothing is uploaded.»로 끝냅니다 — 내 사진이나 링크가 밖으로 나가지 않는다는 것은 그 도구를 쓸지
   정하는 데 필요한 말이라서요(여기서 your는 «내 컴퓨터 안에서만»이라는 뜻이라 남김). 정말로 아무것도 보내지 않는지 확인하고 쓰세요(`fetch`·`XMLHttpRequest`·`sendBeacon` 없음).
-- **`<meta name="description">`**(검색 결과·링크 미리보기에 뜨는 글)은 소개 문단을 160자 안쪽으로 줄인 것으로 맞춥니다.
+- **`<meta name="description">`·`og:description`**(검색 결과·링크 미리보기에 뜨는 글)은 소개 문단을 160자 안쪽으로 줄인 것으로 맞춥니다(새 프로젝트 페이지는 `og:title`·`og:url`·`og:image`도 함께 채움).
 
 ## 미리보기
 `projects.html`은 `data/projects.json`을 fetch로 읽으므로, 로컬에선 `file://`이 아니라 서버로 봐야 해요:

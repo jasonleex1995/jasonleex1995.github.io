@@ -15,8 +15,8 @@
 2. **이 폴더에 저장**: `assets/drawings/` (파일명은 사진과 같은 `YYYYMM` 규칙 권장 — 예: `202606.webp`)
 3. **매니페스트 등록**: `data/gallery.json`의 `items` 배열에 (★ 화면 순서는 `date` 기준 자동 최신순 — 배열 위치는 영향 없음)
    ```json
-   { "type": "drawing", "file": "202606.webp", "date": "2026-06", "caption": "", "alt": "" }
+   { "type": "drawing", "file": "202606.webp", "date": "2026-06", "w": 1600, "h": 1200, "caption": "", "alt": "" }
    ```
 
 `type`을 `"drawing"`으로 두면 갤러리의 **Drawings** 필터에 묶이고, 파일은 이 폴더에서 찾습니다.
-`date`는 `"YYYY-MM"` 형식이며 캡션으로 표시됩니다.
+`date`는 `"YYYY-MM"` 형식이며 캡션으로 표시됩니다. `w`/`h`는 픽셀 크기(선택 사항 — 적어 두면 레이아웃 점프 없이 지연 로딩되며 `python3 scripts/check.py`가 일치 여부를 검사).

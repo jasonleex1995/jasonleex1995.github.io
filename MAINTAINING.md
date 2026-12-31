@@ -36,7 +36,8 @@ git pull
 
 # 2) 파일 수정 (아래 §3에서 작업별 안내)
 
-# 3) (권장) 로컬 미리보기로 확인 — §4
+# 3) (권장) 로컬 미리보기(§4) + 정합성 점검
+python3 scripts/check.py            # Dot QR까지 함께 검사하려면 --full
 
 # 4) 발행: 커밋 + 푸시
 git add -A
@@ -108,12 +109,13 @@ git push
 **② `data/gallery.json`의 `items` 배열에 추가** (관례상 맨 위. ★ 실제 화면 순서는 배열 위치가 아니라 **`date` 기준 자동 최신순**입니다):
 
 ```json
-{ "type": "photo", "file": "202606.webp", "date": "2026-06", "caption": "", "alt": "" }
+{ "type": "photo", "file": "202606.webp", "date": "2026-06", "w": 2400, "h": 1800, "caption": "", "alt": "" }
 ```
 
 - `type`: `"photo"` 또는 `"drawing"` — 이 값으로 어느 폴더에서 파일을 찾을지 정해집니다
 - `file`: 저장한 파일명 (확장자 포함, 대소문자 정확히)
 - `date`: **`"YYYY-MM"`** (갤러리는 이 형식! 책의 `YYYY.MM.DD`와 다름)
+- `w` / `h` (선택): 원본 픽셀 크기. 적어 두면 로딩 중 레이아웃 출렁임(CLS)이 사라지고 화면 밖 항목이 지연 로딩(`lazy`)됩니다 (비워도 정상 동작)
 - `caption` / `alt`: 비워둬도 됨
 
 > ⚠️ 세로로 찍은 사진이 가로로 누워 보이면 회전 문제입니다 → `assets/photos/README.md`의 "회전 고치기" 참고. Squoosh를 쓰면 대개 안 생겨요.
@@ -184,7 +186,7 @@ cp -r projects/_template projects/my-project   # 템플릿 복사
 
 ### 3.7 소셜 링크 — 모든 HTML의 footer
 
-`<ul class="footer-links">` 안에 추가. **모든 페이지**(index, resume, projects, books, gallery, 그리고 projects/*/index.html)에 똑같이 넣어야 합니다 (공용 footer로 묶는 빌드 시스템이 없는 게 trade-off).
+`<ul class="footer-links">` 안에 추가. **모든 페이지**(index, resume, projects, books, gallery, 404, 그리고 projects/*/index.html)에 똑같이 넣어야 합니다 (공용 footer로 묶는 빌드 시스템이 없는 게 trade-off; `python3 scripts/check.py`가 페이지 간 푸터 불일치를 잡아 줍니다).
 
 ```html
 <li><a href="https://scholar.google.com/citations?user=...">Scholar</a></li>

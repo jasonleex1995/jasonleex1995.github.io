@@ -5,6 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>EXIF Frame &middot; Jason&rsquo;s Blog</title>
   <meta name="description" content="Drop in a photo and download it with a clean frame showing its metadata: the camera, lens, settings, and date. Runs entirely in your browser.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Jason's Blog">
+  <meta property="og:title" content="EXIF Frame &middot; Jason&rsquo;s Blog">
+  <meta property="og:description" content="Drop in a photo and download it with a clean frame showing its metadata: the camera, lens, settings, and date. Runs entirely in your browser.">
+  <meta property="og:url" content="https://jasonleex1995.github.io/projects/exif-frame/">
+  <meta property="og:image" content="https://jasonleex1995.github.io/assets/projects/exif-frame.webp">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="../../assets/favicon.ico">
   <link rel="stylesheet" href="../../styles.css">
   <style>
@@ -160,15 +167,29 @@
        ============================================================ */
     function parseExif(buffer) {
       var dv = new DataView(buffer);
-      if (dv.byteLength < 4 || dv.getUint16(0) !== 0xFFD8) return null; // not a JPEG
-      var offset = 2, len = dv.byteLength;
-      while (offset + 4 <= len) {
+      var len = dv.byteLength;
+      if (len < 4 || dv.getUint16(0) !== 0xFFD8) return null; // not a JPEG
+      var offset = 2;
+      while (offset + 2 <= len) {
         if (dv.getUint8(offset) !== 0xFF) { offset++; continue; }
+        // Skip any 0xFF fill bytes before a marker.
+        while (offset + 1 < len && dv.getUint8(offset + 1) === 0xFF) offset++;
+        if (offset + 2 > len) break;
         var marker = dv.getUint8(offset + 1);
+        // Standalone / lengthless markers (stuffed 0x00, TEM 0x01, RST0–RST7, SOI).
+        if (marker === 0x00 || marker === 0x01 || (marker >= 0xD0 && marker <= 0xD8)) {
+          offset += 2;
+          continue;
+        }
         if (marker === 0xD9 || marker === 0xDA) break;       // EOI / start of scan
+        if (offset + 4 > len) break;
         var size = dv.getUint16(offset + 2);
-        if (marker === 0xE1 && str(dv, offset + 4, 4) === 'Exif') {
-          return parseTiff(dv, offset + 10);                  // skip "Exif\0\0"
+        if (size < 2 || offset + 2 + size > len) break;
+        if (marker === 0xE1 && size >= 16 && str(dv, offset + 4, 4) === 'Exif' && dv.getUint16(offset + 8) === 0) {
+          // Scope TIFF parsing strictly to this APP1 segment so malformed offsets can never read past it.
+          var segDv = new DataView(buffer, offset + 10, size - 8);
+          var parsed = parseTiff(segDv, 0);
+          if (parsed) return parsed;
         }
         offset += 2 + size;
       }
@@ -177,14 +198,20 @@
 
     function str(dv, pos, n) {
       var s = '';
-      for (var i = 0; i < n; i++) s += String.fromCharCode(dv.getUint8(pos + i));
+      var end = Math.min(dv.byteLength, pos + n);
+      for (var i = pos; i < end; i++) s += String.fromCharCode(dv.getUint8(i));
       return s;
     }
 
     function parseTiff(dv, tiff) {
-      var little = dv.getUint16(tiff) === 0x4949;
+      var len = dv.byteLength;
+      if (tiff < 0 || tiff + 8 > len) return null;
+      var order = dv.getUint16(tiff);
+      if (order !== 0x4949 && order !== 0x4D4D) return null;
+      var little = order === 0x4949;
       var g16 = function (p) { return dv.getUint16(p, little); };
       var g32 = function (p) { return dv.getUint32(p, little); };
+      if (g16(tiff + 2) !== 42) return null;
       var out = {};
       var ifd0 = tiff + g32(tiff + 4);
       readIFD(dv, ifd0, tiff, little, g16, g32, out);
@@ -192,42 +219,66 @@
       return out;
     }
 
-    var TYPE_SIZE = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 9: 4, 10: 8 };
+    var TYPE_SIZE = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 9: 4, 10: 8, 13: 4 };
 
     function readIFD(dv, ifd, tiff, little, g16, g32, out) {
-      var count = g16(ifd);
+      var len = dv.byteLength;
+      if (ifd < tiff + 8 || ifd + 2 > len) return;
+      var maxCount = Math.floor((len - (ifd + 2)) / 12);
+      var count = Math.min(g16(ifd), maxCount);
       for (var i = 0; i < count; i++) {
         var e = ifd + 2 + i * 12;
+        if (e + 12 > len) break;
         var tag = g16(e), type = g16(e + 2), cnt = g32(e + 4);
-        var bytes = (TYPE_SIZE[type] || 1) * cnt;
+        var typeSize = TYPE_SIZE[type];
+        if (!typeSize) continue;
+        var bytes = typeSize * cnt;
         var vp = bytes <= 4 ? e + 8 : tiff + g32(e + 8);
+        if (bytes <= 0 || vp < 0 || vp + bytes > len) continue;
         var read = function () {
           switch (type) {
-            case 2: { var s = ''; for (var j = 0; j < cnt; j++) { var c = dv.getUint8(vp + j); if (c === 0) break; s += String.fromCharCode(c); } return s.trim(); }
-            case 3: return g16(vp);
-            case 4: return g32(vp);
-            case 5: { var n = g32(vp), d = g32(vp + 4); return d ? n / d : 0; }
-            case 10: { var ns = dv.getInt32(vp, little), ds = dv.getInt32(vp + 4, little); return ds ? ns / ds : 0; }
+            case 2: {
+              var maxChars = Math.min(cnt, len - vp, 1024);
+              var s = '';
+              for (var j = 0; j < maxChars; j++) {
+                var c = dv.getUint8(vp + j);
+                if (c === 0) break;
+                s += String.fromCharCode(c);
+              }
+              return s.trim();
+            }
+            case 3: return vp + 2 <= len ? g16(vp) : null;
+            case 4: return vp + 4 <= len ? g32(vp) : null;
+            case 5: {
+              if (vp + 8 > len) return null;
+              var n = g32(vp), d = g32(vp + 4);
+              return d ? n / d : 0;
+            }
+            case 10: {
+              if (vp + 8 > len) return null;
+              var ns = dv.getInt32(vp, little), ds = dv.getInt32(vp + 4, little);
+              return ds ? ns / ds : 0;
+            }
             default: return null;
           }
         };
         switch (tag) {
-          case 0x010F: out.make = read(); break;
-          case 0x0110: out.model = read(); break;
-          case 0x0112: out.orientation = read(); break;
-          case 0x8769: out.exifIFD = g32(e + 8); break;       // pointer to Exif sub-IFD
-          case 0x829A: out.exposureTime = read(); break;
-          case 0x829D: out.fNumber = read(); break;
-          case 0x8827: out.iso = read(); break;
-          case 0x9003: out.dateTimeOriginal = read(); break;
-          case 0x920A: out.focalLength = read(); break;
+          case 0x010F: if (type === 2) out.make = read(); break;
+          case 0x0110: if (type === 2) out.model = read(); break;
+          case 0x0112: if (type === 3) out.orientation = read(); break;
+          case 0x8769: if ((type === 4 || type === 13) && vp + 4 <= len) out.exifIFD = g32(vp); break; // pointer to Exif sub-IFD
+          case 0x829A: if (type === 5 || type === 10) out.exposureTime = read(); break;
+          case 0x829D: if (type === 5 || type === 10) out.fNumber = read(); break;
+          case 0x8827: if (type === 3 || type === 4) out.iso = read(); break;
+          case 0x9003: if (type === 2) out.dateTimeOriginal = read(); break;
+          case 0x920A: if (type === 5 || type === 10) out.focalLength = read(); break;
           case 0xA432:                                         // LensSpecification: [minF, maxF, minAp, maxAp]
-            if (type === 5 && cnt >= 4) {
+            if (type === 5 && cnt >= 4 && vp + 32 <= len) {
               out.lensSpec = [];
               for (var k = 0; k < 4; k++) { var ln = g32(vp + k * 8), ld = g32(vp + k * 8 + 4); out.lensSpec.push(ld ? ln / ld : 0); }
             }
             break;
-          case 0xA434: out.lens = read(); break;
+          case 0xA434: if (type === 2) out.lens = read(); break;
         }
       }
     }
@@ -243,8 +294,8 @@
       var info = { camera: '', lens: '', settings: '', dateStr: '' };
       if (!exif) return info;
 
-      var make = (exif.make || '').trim();
-      var model = (exif.model || '').trim();
+      var make = typeof exif.make === 'string' ? exif.make.trim() : '';
+      var model = typeof exif.model === 'string' ? exif.model.trim() : '';
       // Make 는 브랜드만 오기도 하고("Canon") 회사 정식명이 오기도 한다
       // ("NIKON CORPORATION" · "RICOH IMAGING COMPANY, LTD." · "LEICA CAMERA AG").
       // Make 전체로 prefix 비교하면 후자에서 브랜드가 두 번 인쇄된다 → 첫 토큰으로 비교한다.
@@ -254,23 +305,23 @@
       } else {
         info.camera = model || make;
       }
-      info.lens = (exif.lens || '').trim();
+      info.lens = typeof exif.lens === 'string' ? exif.lens.trim() : '';
 
       // lens: prefer the lens model; otherwise derive a focal range from LensSpecification
       if (!info.lens && exif.lensSpec) {
         var lo = exif.lensSpec[0], hi = exif.lensSpec[1];
         var r = function (n) { return (Math.round(n * 10) / 10).toString(); };
-        if (lo) info.lens = (Math.abs(lo - hi) < 0.05 ? r(lo) : r(lo) + '-' + r(hi)) + 'mm';
+        if (lo > 0) info.lens = (hi > 0 && Math.abs(lo - hi) >= 0.05 ? r(lo) + '-' + r(hi) : r(lo)) + 'mm';
       }
 
       var parts = [];
-      if (exif.iso) parts.push('ISO' + exif.iso);
-      if (exif.focalLength) {
+      if (exif.iso > 0) parts.push('ISO' + exif.iso);
+      if (exif.focalLength > 0) {
         var fl = Math.round(exif.focalLength * 10) / 10;   // one decimal, no integer rounding
         parts.push((fl % 1 === 0 ? fl.toFixed(0) : fl) + 'mm');
       }
-      if (exif.fNumber) parts.push('F' + (Math.round(exif.fNumber * 10) / 10));
-      if (exif.exposureTime) {
+      if (exif.fNumber > 0) parts.push('F' + (Math.round(exif.fNumber * 10) / 10));
+      if (exif.exposureTime > 0) {
         var e = exif.exposureTime;
         parts.push(e >= 1 ? (Math.round(e * 10) / 10) + 's' : '1/' + Math.round(1 / e) + 's');
       }
@@ -289,29 +340,65 @@
     // Barlow first (matches the original "Strap" theme); falls back to system sans.
     var FONT_STACK = '"Barlow", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, "Helvetica Neue", Arial, sans-serif';
 
-    // ---- brand logos (dark logos, for the white strap) ----
-    var LOGO_NAMES = ['apple', 'canon', 'dji', 'fujifilm', 'hasselblad', 'leica', 'lumix', 'nikon', 'ricoh', 'samsung', 'sony'];
+    // ---- brand logos (dark logos, for the white strap — loaded on demand) ----
+    var BRAND_RULES = [
+      ['APPLE', 'apple'], ['CANON', 'canon'], ['DJI', 'dji'], ['FUJI', 'fujifilm'],
+      ['HASSELBLAD', 'hasselblad'], ['LEICA', 'leica'], ['PANASONIC', 'lumix'], ['LUMIX', 'lumix'],
+      ['NIKON', 'nikon'], ['SAMSUNG', 'samsung'], ['SONY', 'sony'], ['RICOH', 'ricoh']
+    ];
     var LOGOS = {};
-    var logosPending = LOGO_NAMES.length;
-    LOGO_NAMES.forEach(function (n) {
-      var img = new Image();
-      img.onload = img.onerror = function () { if (--logosPending <= 0 && items.length) renderAll(); };
-      img.src = 'maker/' + n + '.png';
-      LOGOS[n] = img;
-    });
 
     // Match a brand from the camera string (later rules override earlier ones).
-    function logoFor(cameraStr) {
+    function brandKeyFor(cameraStr) {
       var s = (cameraStr || '').toUpperCase();
-      var rules = [
-        ['APPLE', 'apple'], ['CANON', 'canon'], ['DJI', 'dji'], ['FUJI', 'fujifilm'],
-        ['HASSELBLAD', 'hasselblad'], ['LEICA', 'leica'], ['PANASONIC', 'lumix'], ['LUMIX', 'lumix'],
-        ['NIKON', 'nikon'], ['SAMSUNG', 'samsung'], ['SONY', 'sony'], ['RICOH', 'ricoh']
-      ];
       var key = null;
-      for (var i = 0; i < rules.length; i++) if (s.indexOf(rules[i][0]) >= 0) key = rules[i][1];
-      var img = key ? LOGOS[key] : null;
-      return (img && img.complete && img.naturalWidth) ? img : null;
+      for (var i = 0; i < BRAND_RULES.length; i++) {
+        if (s.indexOf(BRAND_RULES[i][0]) >= 0) key = BRAND_RULES[i][1];
+      }
+      return key;
+    }
+
+    function loadLogo(key) {
+      if (!key) return null;
+      var entry = LOGOS[key];
+      if (!entry) {
+        var img = new Image();
+        var done;
+        var ready = new Promise(function (resolve) { done = resolve; });
+        entry = { img: img, ready: ready, settled: false };
+        img.onload = function () {
+          entry.settled = true;
+          done();
+          if (!items.length) return;
+          items.forEach(function (it) {
+            if (it.canvas && brandKeyFor(it.info.camera) === key) {
+              drawFrame(it.canvas, it.bitmap, it.info, opts);
+            }
+          });
+        };
+        img.onerror = function () { entry.settled = true; done(); };
+        LOGOS[key] = entry;
+        img.src = 'maker/' + key + '.png';
+        if (img.complete) { entry.settled = true; done(); }
+      }
+      return (entry.img.complete && entry.img.naturalWidth) ? entry.img : null;
+    }
+
+    function waitForLogos(list) {
+      var pending = [];
+      list.forEach(function (it) {
+        var key = brandKeyFor(it.info.camera);
+        if (!key) return;
+        loadLogo(key);
+        var entry = LOGOS[key];
+        if (entry && !entry.settled && !entry.img.complete) pending.push(entry.ready);
+      });
+      return pending.length ? Promise.all(pending) : Promise.resolve();
+    }
+
+    function logoFor(cameraStr) {
+      var key = brandKeyFor(cameraStr);
+      return key ? loadLogo(key) : null;
     }
 
     // "Strap" frame: photo flush, a white strap below it.
@@ -340,8 +427,10 @@
 
       // left: settings (top) / date + artist (bottom)
       ctx.textAlign = 'left';
+      var leftTopW = 0, leftBotW = 0;
       if (info.settings) {
         ctx.font = '500 ' + font + 'px ' + FONT_STACK; ctx.fillStyle = primary;
+        leftTopW = ctx.measureText(info.settings).width;
         ctx.fillText(info.settings, leftX, y1);
       }
       var artist = (opts && opts.artist) ? opts.artist : '';
@@ -349,8 +438,10 @@
       var leftBottom = [info.dateStr, location, artist ? '@' + artist : ''].filter(Boolean).join('  ');
       if (leftBottom) {
         ctx.font = '300 ' + font + 'px ' + FONT_STACK; ctx.fillStyle = secondary;
+        leftBotW = ctx.measureText(leftBottom).width;
         ctx.fillText(leftBottom, leftX, y2);
       }
+      var leftMaxW = Math.max(leftTopW, leftBotW);
 
       // right: camera (top) / lens (bottom)
       ctx.textAlign = 'right';
@@ -370,20 +461,26 @@
       if (info.camera || info.lens) {
         var maxW = Math.max(topW, botW);
         var dividerX = rightX - maxW - font;
-        ctx.beginPath();
-        ctx.moveTo(dividerX, cy - font);
-        ctx.lineTo(dividerX, cy + font);
-        ctx.strokeStyle = secondary;
-        ctx.lineWidth = Math.max(1, Math.round(font * 0.04));
-        ctx.stroke();
+        var leftBound = leftMaxW > 0 ? (leftX + leftMaxW + font) : leftX;
+        if (leftMaxW === 0 || dividerX >= leftBound) {
+          ctx.beginPath();
+          ctx.moveTo(dividerX, cy - font);
+          ctx.lineTo(dividerX, cy + font);
+          ctx.strokeStyle = secondary;
+          ctx.lineWidth = Math.max(1, Math.round(font * 0.04));
+          ctx.stroke();
 
-        var logo = logoFor(info.camera);
-        if (logo) {
-          var logoH = Math.round(font * 1.8);
-          var maxLogoW = Math.round(pw * 0.22);
-          var logoW = logo.naturalWidth / logo.naturalHeight * logoH;
-          if (logoW > maxLogoW) { logoW = maxLogoW; logoH = logo.naturalHeight / logo.naturalWidth * logoW; }
-          ctx.drawImage(logo, dividerX - font - logoW, cy - logoH / 2, logoW, logoH);
+          var logo = logoFor(info.camera);
+          if (logo) {
+            var logoH = Math.round(font * 1.8);
+            var availW = Math.max(0, (dividerX - font) - leftBound);
+            var maxLogoW = Math.min(Math.round(pw * 0.22), availW);
+            if (maxLogoW >= font * 0.5) {
+              var logoW = logo.naturalWidth / logo.naturalHeight * logoH;
+              if (logoW > maxLogoW) { logoW = maxLogoW; logoH = logo.naturalHeight / logo.naturalWidth * logoW; }
+              ctx.drawImage(logo, dividerX - font - logoW, cy - logoH / 2, logoW, logoH);
+            }
+          }
         }
       }
     }
@@ -391,8 +488,10 @@
     /* ============================================================
        4. App wiring.
        ============================================================ */
-    var items = [];                         // { name, bitmap, info }
+    var items = [];                         // { name, bitmap, info, canvas }
     var opts = { artist: '', location: '', padding: 0 };
+    var renderTimer = null;
+    var session = 0;
 
     var dropzone = document.getElementById('dropzone');
     var fileInput = document.getElementById('file-input');
@@ -404,16 +503,39 @@
 
     function outName(name) { return name.replace(/\.[^.]+$/, '') + '-framed.png'; }
 
+    function releaseBitmaps() {
+      items.forEach(function (it) {
+        if (it.bitmap && typeof it.bitmap.close === 'function') it.bitmap.close();
+      });
+    }
+
+    function redrawCanvases() {
+      if (renderTimer) { clearTimeout(renderTimer); renderTimer = null; }
+      items.forEach(function (it) {
+        if (it.canvas) drawFrame(it.canvas, it.bitmap, it.info, opts);
+      });
+    }
+
+    function scheduleRedraw() {
+      if (renderTimer) clearTimeout(renderTimer);
+      renderTimer = setTimeout(redrawCanvases, 120);
+    }
+
+    function flushRender() {
+      if (renderTimer) redrawCanvases();
+    }
+
     async function loadBitmap(file) {
       try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); }
       catch (e1) {
         try { return await createImageBitmap(file); }
         catch (e2) {
           return await new Promise(function (res, rej) {
+            var url = URL.createObjectURL(file);
             var img = new Image();
-            img.onload = function () { res(img); };
-            img.onerror = rej;
-            img.src = URL.createObjectURL(file);
+            img.onload = function () { URL.revokeObjectURL(url); res(img); };
+            img.onerror = function (err) { URL.revokeObjectURL(url); rej(err); };
+            img.src = url;
           });
         }
       }
@@ -422,6 +544,7 @@
     async function addFiles(fileList) {
       // 건너뛴 파일은 반드시 이유와 함께 보고한다. 조용히 사라지면 사용자는
       // 「10장 넣었는데 8장만 나왔다」를 원인 없이 마주하게 된다.
+      var mySession = session;
       skipped = [];
       var all = Array.prototype.slice.call(fileList);
       var files = [];
@@ -430,20 +553,35 @@
         else skipped.push({ name: f.name, why: 'not an image file' });
       });
       for (var i = 0; i < files.length; i++) {
+        if (mySession !== session) return;
         var file = files[i];
         var exif = null;
         if (/jpe?g/i.test(file.type)) {
           try { exif = parseExif(await file.arrayBuffer()); } catch (e) { exif = null; }
         }
+        if (mySession !== session) return;
+        var info = format(exif);
+        var brandKey = brandKeyFor(info.camera);
+        if (brandKey) loadLogo(brandKey);                     // start logo fetch in parallel with bitmap decode
         var bitmap;
         try { bitmap = await loadBitmap(file); }
-        catch (e) { skipped.push({ name: file.name, why: 'could not be decoded (corrupt or unsupported)' }); continue; }
-        items.push({ name: file.name, bitmap: bitmap, info: format(exif) });
+        catch (e) {
+          if (mySession !== session) return;
+          skipped.push({ name: file.name, why: 'could not be decoded (corrupt or unsupported)' });
+          continue;
+        }
+        if (mySession !== session) {
+          if (bitmap && typeof bitmap.close === 'function') bitmap.close();
+          return;
+        }
+        items.push({ name: file.name, bitmap: bitmap, info: info, canvas: null });
       }
+      if (mySession !== session) return;
       renderAll();
     }
 
     function renderAll() {
+      if (renderTimer) { clearTimeout(renderTimer); renderTimer = null; }
       var has = items.length > 0;
       optionsBar.hidden = !has;
       emptyEl.hidden = has || skipped.length > 0;
@@ -463,6 +601,7 @@
         var canvas = document.createElement('canvas');
         canvas.setAttribute('role', 'img');
         canvas.className = 'ef-canvas';
+        it.canvas = canvas;
         drawFrame(canvas, it.bitmap, it.info, opts);
         card.appendChild(canvas);
 
@@ -478,7 +617,14 @@
         var dl = document.createElement('button');
         dl.className = 'ef-btn ef-btn--primary';
         dl.textContent = 'Download';
-        dl.addEventListener('click', function () { downloadCanvas(canvas, outName(it.name)); });
+        dl.addEventListener('click', function () {
+          var mySession = session;
+          waitForLogos([it]).then(function () {
+            if (mySession !== session || !it.canvas) return;
+            flushRender();
+            downloadCanvas(it.canvas, outName(it.name));
+          });
+        });
         actions.appendChild(dl);
         card.appendChild(actions);
 
@@ -488,6 +634,7 @@
 
     function downloadCanvas(canvas, name) {
       canvas.toBlob(function (blob) {
+        if (!blob) return;
         var a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
         a.download = name;
@@ -515,29 +662,40 @@
 
     document.getElementById('artist').addEventListener('input', function () {
       opts.artist = this.value.trim().replace(/^@+/, '');   // strip any leading @ the user types
-      renderAll();
+      scheduleRedraw();
     });
     document.getElementById('location').addEventListener('input', function () {
       opts.location = this.value.trim();
-      renderAll();
+      scheduleRedraw();
     });
     document.getElementById('padding').addEventListener('input', function () {
       opts.padding = Math.max(0, parseInt(this.value, 10) || 0);
-      renderAll();
+      scheduleRedraw();
     });
     document.getElementById('clear-btn').addEventListener('click', function () {
+      session++;
+      if (renderTimer) { clearTimeout(renderTimer); renderTimer = null; }
+      releaseBitmaps();
       items = []; skipped = []; renderAll();
     });
     document.getElementById('download-all').addEventListener('click', function () {
-      var canvases = resultsEl.querySelectorAll('.ef-canvas');
-      // 이름은 «클릭 시점»에 붙잡는다. 타이머가 400ms 간격으로 늘어지는 동안
-      // Clear 를 누르면 items 가 비어 items[i].name 이 TypeError 를 던지고,
-      // 남은 다운로드가 콘솔에만 흔적을 남긴 채 조용히 사라진다.
-      var names = [].map.call(canvases, function (c, i) { return items[i] ? outName(items[i].name) : null; });
-      canvases.forEach(function (c, i) {
-        if (names[i] === null) return;
-        setTimeout(function () { downloadCanvas(c, names[i]); }, i * 400);
+      var mySession = session;
+      var snap = items.slice();
+      waitForLogos(snap).then(function () {
+        if (mySession !== session) return;
+        flushRender();
+        // 이름은 «클릭 시점»에 붙잡는다. 타이머가 400ms 간격으로 늘어지는 동안
+        // Clear 를 누르면 items 가 비어 items[i].name 이 TypeError 를 던지고,
+        // 남은 다운로드가 콘솔에만 흔적을 남긴 채 조용히 사라진다.
+        snap.forEach(function (it, i) {
+          if (!it.canvas) return;
+          var canvas = it.canvas, name = outName(it.name);
+          setTimeout(function () { downloadCanvas(canvas, name); }, i * 400);
+        });
       });
+    });
+    window.addEventListener('pagehide', function (e) {
+      if (!e.persisted) releaseBitmaps();
     });
   })();
   </script>

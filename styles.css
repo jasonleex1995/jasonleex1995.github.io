@@ -480,6 +480,9 @@ li::marker { color: var(--subtle); }
   justify-content: center;
   background: rgba(20, 20, 18, 0.92);
   padding: var(--space-6);
+  overscroll-behavior: contain;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .lightbox.is-open { display: flex; }
@@ -490,6 +493,11 @@ li::marker { color: var(--subtle); }
   object-fit: contain;
   border-radius: 4px;
   box-shadow: 0 12px 40px -8px rgba(0, 0, 0, 0.5);
+}
+
+.lightbox img:not([src]),
+.lightbox img[src=""] {
+  box-shadow: none;
 }
 
 .lightbox-caption {

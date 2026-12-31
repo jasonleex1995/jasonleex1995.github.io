@@ -15,7 +15,11 @@ resume.html       Education / Publications / Experience / Misc
 projects.html     프로젝트 인덱스 (data/projects.json → 카드 목록)
 books.html        독서 기록 (카테고리별)
 gallery.html      사진 + 그림 갤러리 (data/gallery.json, 필터 + 라이트박스)
+404.html          커스텀 404 페이지 (루트 절대경로 사용)
 styles.css        모든 페이지 공용 스타일시트 (디자인 토큰은 :root)
+
+scripts/
+  check.py        사이트 정합성 점검 (표준 라이브러리만 사용, --full 로 Dot QR 점검 포함)
 
 assets/
   favicon.ico     브라우저 탭 아이콘
